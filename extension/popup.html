@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PQ Wallet</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><strong>PQ Wallet</strong> <span id="net" class="muted"></span></header>
+
+<section id="v-setup" hidden>
+  <h2>创建或恢复钱包</h2>
+  <button id="btn-new">生成新助记词</button>
+  <label>助记词<textarea id="mnemonic" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
+  <p class="muted">新助记词请抄写在纸上并离线保存；它是恢复钱包的唯一方式。</p>
+  <label>BIP39 口令（可选）<input id="passphrase" type="password" autocomplete="off"></label>
+  <label>解锁密码<input id="password" type="password" autocomplete="new-password"></label>
+  <button id="btn-create">创建钱包</button>
+</section>
+
+<section id="v-locked" hidden>
+  <h2>已锁定</h2>
+  <label>密码<input id="unlock-password" type="password" autocomplete="current-password"></label>
+  <button id="btn-unlock">解锁</button>
+</section>
+
+<section id="v-main" hidden>
+  <label>网络 RPC<input id="rpc" placeholder="http://127.0.0.1:8545"></label>
+  <button id="btn-net">连接</button>
+  <div id="accounts"></div>
+  <button id="btn-add">添加账户</button>
+  <h2>转账</h2>
+  <label>收款地址<input id="to" spellcheck="false"></label>
+  <label>金额（wei）<input id="value" value="0"></label>
+  <button id="btn-send">签名并发送</button>
+  <button id="btn-lock" class="secondary">锁定</button>
+</section>
+
+<pre id="status" aria-live="polite"></pre>
+<script src="popup.js" type="module"></script>
+</body>
+</html>

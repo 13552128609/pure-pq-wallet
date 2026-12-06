@@ -4,10 +4,14 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 
 - 设计方案：[docs/design.md](docs/design.md)（在线版含架构图和里程碑图：https://claude.ai/artifact/8REYroomYEFWEB4nKKAqcT）
 - PQHD v1 派生规范：[docs/pqhd-v1.md](docs/pqhd-v1.md)
+- M1 结果与实测数据：[docs/m1.md](docs/m1.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
 ## 目录
 
+- `extension/`：MV3 扩展（service worker、offscreen 文档、签名 Worker、弹窗）
+- `cmd/walletwasm/`：签名核心，编译为 `extension/wasm/wallet.wasm`
+- `vault/`、`session/`、`txbuild/`：金库加密、解锁会话、交易构造
 - `bip39/`：BIP39 英文助记词（官方测试向量）
 - `pqhd/`：PQHD v1 派生；`pqhd/testdata/pqhd-v1.json` 为测试向量
 - `cmd/pqhd-vectors/`：重新生成测试向量
@@ -20,6 +24,8 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 ```bash
 go test ./...
 python3 -I scripts/check_pqhd_vectors.py
+scripts/build.sh      # 生成 extension/wasm/，之后在 chrome://extensions 加载 extension/
+test/e2e.sh           # devnet + 真实 Chrome + ethers 兼容性（需要 google-chrome、Node 20+）
 ```
 
-状态：M0（PQHD v1 规范、测试向量、Go 实现）已完成。
+状态：M0、M1 已完成（2026-12-06）。

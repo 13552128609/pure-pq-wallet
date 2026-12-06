@@ -1,0 +1,285 @@
+//go:build js && wasm
+
+// Command walletwasm is the signing core of the PQ Wallet extension. It runs
+// inside a dedicated Web Worker and is the only code that ever sees the
+// mnemonic, seed or private keys.
+//
+//	GOOS=js GOARCH=wasm go build -trimpath -ldflags='-s -w' -o extension/wasm/wallet.wasm ./cmd/walletwasm
+//
+// It registers globalThis.pqwallet with JSON-in/JSON-out functions: each takes
+// one JSON string and returns a JSON string {"ok": result} or {"error": "..."}.
+// Calls are synchronous; the worker serialises them.
+package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"syscall/js"
+
+	"github.com/wanchain/pure-pq-chain/crypto/pq"
+	"github.com/wanchain/pure-pq-wallet/bip39"
+	"github.com/wanchain/pure-pq-wallet/session"
+	"github.com/wanchain/pure-pq-wallet/txbuild"
+)
+
+var sess session.Session
+
+func main() {
+	api := map[string]any{
+		"generateMnemonic":    wrap(generateMnemonic),
+		"validateMnemonic":    wrap(validateMnemonic),
+		"createVault":         wrap(createVault),
+		"unlock":              wrap(unlock),
+		"lock":                wrap(lock),
+		"status":              wrap(status),
+		"deriveAccounts":      wrap(deriveAccounts),
+		"signTransaction":     wrap(signTransaction),
+		"signingHash":         wrap(signingHash),
+		"assembleTransaction": wrap(assembleTransaction),
+	}
+	js.Global().Set("pqwallet", js.ValueOf(api))
+	if cb := js.Global().Get("__pqwalletReady"); cb.Type() == js.TypeFunction {
+		cb.Invoke()
+	}
+	select {}
+}
+
+type handler func(in json.RawMessage) (any, error)
+
+func wrap(h handler) js.Func {
+	return js.FuncOf(func(_ js.Value, args []js.Value) (out any) {
+		defer func() {
+			if r := recover(); r != nil {
+				out = encode(nil, fmt.Errorf("panic: %v", r))
+			}
+		}()
+		in := json.RawMessage("{}")
+		if len(args) > 0 && args[0].Type() == js.TypeString {
+			in = json.RawMessage(args[0].String())
+		}
+		return encode(h(in))
+	})
+}
+
+func encode(v any, err error) string {
+	var b []byte
+	if err != nil {
+		b, _ = json.Marshal(map[string]string{"error": err.Error()})
+	} else {
+		b, err = json.Marshal(map[string]any{"ok": v})
+		if err != nil {
+			b, _ = json.Marshal(map[string]string{"error": err.Error()})
+		}
+	}
+	return string(b)
+}
+
+func parse[T any](in json.RawMessage) (*T, error) {
+	v := new(T)
+	if err := json.Unmarshal(in, v); err != nil {
+		return nil, fmt.Errorf("bad arguments: %v", err)
+	}
+	return v, nil
+}
+
+func kdf(name string) (pq.KDFParams, error) {
+	switch name {
+	case "", "standard":
+		return pq.StandardKDF, nil
+	case "light": // tests only
+		return pq.LightKDF, nil
+	}
+	return pq.KDFParams{}, fmt.Errorf("unknown kdf %q", name)
+}
+
+func algOf(id uint8) (pq.Alg, error) {
+	a := pq.Alg(id)
+	if id == 0 {
+		a = pq.Default
+	}
+	if !a.Valid() {
+		return 0, fmt.Errorf("unknown alg %d", id)
+	}
+	return a, nil
+}
+
+// generateMnemonic({words: 24}) -> "mnemonic ..."
+func generateMnemonic(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Words int }](in)
+	if err != nil {
+		return nil, err
+	}
+	if a.Words == 0 {
+		a.Words = 24
+	}
+	if a.Words%3 != 0 || a.Words < 12 || a.Words > 24 {
+		return nil, bip39.ErrWordCount
+	}
+	ent := make([]byte, a.Words*4/3)
+	if _, err := rand.Read(ent); err != nil {
+		return nil, err
+	}
+	defer clear(ent)
+	return bip39.NewMnemonic(ent)
+}
+
+// validateMnemonic({mnemonic}) -> {valid, normalized, error?}
+func validateMnemonic(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Mnemonic string }](in)
+	if err != nil {
+		return nil, err
+	}
+	m := bip39.Normalize(a.Mnemonic)
+	_, verr := bip39.EntropyFromMnemonic(m)
+	out := map[string]any{"valid": verr == nil}
+	if verr != nil {
+		out["reason"] = verr.Error()
+	}
+	return out, nil
+}
+
+// createVault({mnemonic, passphrase, password, kdf}) -> vault JSON string
+func createVault(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Mnemonic, Passphrase, Password, KDF string }](in)
+	if err != nil {
+		return nil, err
+	}
+	p, err := kdf(a.KDF)
+	if err != nil {
+		return nil, err
+	}
+	v, err := session.NewVault(a.Mnemonic, a.Passphrase, a.Password, p)
+	if err != nil {
+		return nil, err
+	}
+	return string(v), nil
+}
+
+// unlock({vault, password}) -> true
+func unlock(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Vault, Password string }](in)
+	if err != nil {
+		return nil, err
+	}
+	if err := sess.Unlock([]byte(a.Vault), a.Password); err != nil {
+		return nil, err
+	}
+	return true, nil
+}
+
+func lock(json.RawMessage) (any, error) { sess.Lock(); return true, nil }
+
+func status(json.RawMessage) (any, error) {
+	return map[string]any{"unlocked": sess.Unlocked()}, nil
+}
+
+// deriveAccounts({chainId, alg, from, count}) -> [Account]
+func deriveAccounts(in json.RawMessage) (any, error) {
+	a, err := parse[struct {
+		ChainID     uint64 `json:"chainId"`
+		Alg         uint8  `json:"alg"`
+		From, Count uint32
+	}](in)
+	if err != nil {
+		return nil, err
+	}
+	alg, err := algOf(a.Alg)
+	if err != nil {
+		return nil, err
+	}
+	if a.Count == 0 {
+		a.Count = 1
+	}
+	if a.Count > 20 {
+		return nil, errors.New("count must be <= 20")
+	}
+	out := make([]*session.Account, 0, a.Count)
+	for i := a.From; i < a.From+a.Count; i++ {
+		acc, err := sess.Account(a.ChainID, alg, i)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, acc)
+	}
+	return out, nil
+}
+
+// signTransaction({alg, index, from, tx: Request}) -> Result
+func signTransaction(in json.RawMessage) (any, error) {
+	a, err := parse[struct {
+		Alg   uint8
+		Index uint32
+		From  string
+		Tx    txbuild.Request
+	}](in)
+	if err != nil {
+		return nil, err
+	}
+	alg, err := algOf(a.Alg)
+	if err != nil {
+		return nil, err
+	}
+	return sess.SignTransaction(alg, a.Index, a.From, &a.Tx)
+}
+
+type extIn struct {
+	Alg       uint8
+	PublicKey string `json:"publicKey"`
+	Signature string
+	Tx        txbuild.Request
+}
+
+func (e *extIn) pub() (pq.PublicKey, error) {
+	alg, err := algOf(e.Alg)
+	if err != nil {
+		return pq.PublicKey{}, err
+	}
+	b, err := unhex(e.PublicKey)
+	return pq.PublicKey{Alg: alg, Bytes: b}, err
+}
+
+// signingHash({alg, publicKey, tx}) -> "0x..." (for QR / hardware signers)
+func signingHash(in json.RawMessage) (any, error) {
+	a, err := parse[extIn](in)
+	if err != nil {
+		return nil, err
+	}
+	pub, err := a.pub()
+	if err != nil {
+		return nil, err
+	}
+	h, err := txbuild.SigningHash(&a.Tx, pub)
+	if err != nil {
+		return nil, err
+	}
+	return h.Hex(), nil
+}
+
+// assembleTransaction({alg, publicKey, signature, tx}) -> Result
+func assembleTransaction(in json.RawMessage) (any, error) {
+	a, err := parse[extIn](in)
+	if err != nil {
+		return nil, err
+	}
+	pub, err := a.pub()
+	if err != nil {
+		return nil, err
+	}
+	sig, err := unhex(a.Signature)
+	if err != nil {
+		return nil, err
+	}
+	return txbuild.Assemble(&a.Tx, pub, sig)
+}
+
+func unhex(s string) ([]byte, error) {
+	b, err := hex.DecodeString(strings.TrimPrefix(s, "0x"))
+	if err != nil {
+		return nil, fmt.Errorf("bad hex: %v", err)
+	}
+	return b, nil
+}
