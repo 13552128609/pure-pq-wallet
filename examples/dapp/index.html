@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PQ DApp 示例</title>
+<script type="importmap">{ "imports": { "ethers": "/vendor/ethers.js" } }</script>
+<style>
+  :root { color-scheme: light dark; --line: #d9d9e0; --muted: #6b6b76; }
+  @media (prefers-color-scheme: dark) { :root { --line: #34343d; --muted: #9a9aa6; } }
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+  input { font: inherit; padding: 4px 6px; width: 100%; box-sizing: border-box; margin: 4px 0; }
+  button { font: inherit; margin: 4px 4px 4px 0; padding: 4px 12px; }
+  pre { white-space: pre-wrap; word-break: break-all; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>PQ DApp 示例</h1>
+<p>演示 PQ Wallet 的 EIP-1193/6963 接口：连接、原生转账、ERC-20 转账、PQ 消息签名并由合约（PQVerify，预编译 0x…0901）验证。</p>
+<button id="connect">连接 PQ Wallet</button>
+<pre id="who"></pre>
+<fieldset><legend>原生转账</legend>
+  <input id="to" placeholder="收款地址 0x…"><input id="amount" placeholder="金额（PQC）" value="0.001">
+  <button id="send">发送</button>
+</fieldset>
+<fieldset><legend>ERC-20</legend>
+  <input id="token" placeholder="代币合约地址"><input id="tto" placeholder="收款地址"><input id="tamount" placeholder="数量" value="1">
+  <button id="tbal">查余额</button><button id="tsend">转账</button>
+</fieldset>
+<fieldset><legend>PQ 消息签名 + 合约验证</legend>
+  <input id="msg" value="登录 PQ DApp 示例"><input id="verifier" placeholder="PQVerifyDemo 合约地址">
+  <button id="sign">签名并在合约中验证</button>
+</fieldset>
+<pre id="log"></pre>
+<script type="module" src="app.js"></script>
+</body>
+</html>

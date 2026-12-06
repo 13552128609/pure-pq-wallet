@@ -22,6 +22,7 @@ import (
 
 	"github.com/wanchain/pure-pq-chain/crypto/pq"
 	"github.com/wanchain/pure-pq-wallet/bip39"
+	"github.com/wanchain/pure-pq-wallet/pqmsg"
 	"github.com/wanchain/pure-pq-wallet/session"
 	"github.com/wanchain/pure-pq-wallet/txbuild"
 )
@@ -38,6 +39,8 @@ func main() {
 		"status":              wrap(status),
 		"deriveAccounts":      wrap(deriveAccounts),
 		"signTransaction":     wrap(signTransaction),
+		"signMessage":         wrap(signMessage),
+		"verifyMessage":       wrap(verifyMessage),
 		"importKeystore":      wrap(importKeystore),
 		"removeImported":      wrap(removeImported),
 		"exportKeystore":      wrap(exportKeystore),
@@ -346,4 +349,73 @@ func unhex(s string) ([]byte, error) {
 		return nil, fmt.Errorf("bad hex: %v", err)
 	}
 	return b, nil
+}
+
+// signMessage({chainId, account: Ref, kind: "text"|"hash", message}) ->
+// {alg, publicKey, address, message32, signature, precompileInput}
+// text: message is UTF-8 and is hashed with pqmsg.HashText; hash: message is 0x + 64 hex.
+func signMessage(in json.RawMessage) (any, error) {
+	a, err := parse[struct {
+		ChainID uint64 `json:"chainId"`
+		Account session.Ref
+		Kind    string
+		Message string
+	}](in)
+	if err != nil {
+		return nil, err
+	}
+	m, err := message32(a.Kind, a.Message)
+	if err != nil {
+		return nil, err
+	}
+	k, sig, err := sess.SignMessage(a.ChainID, a.Account, m)
+	if err != nil {
+		return nil, err
+	}
+	pub := k.Public()
+	return map[string]any{
+		"alg": uint8(pub.Alg), "publicKey": "0x" + hex.EncodeToString(pub.Bytes), "address": k.Address().Hex(),
+		"message32": "0x" + hex.EncodeToString(m[:]), "signature": "0x" + hex.EncodeToString(sig),
+		"precompileInput": "0x" + hex.EncodeToString(pqmsg.PrecompileInput(uint8(pub.Alg), m, pub.Bytes, sig)),
+	}, nil
+}
+
+// verifyMessage({kind, message, alg, publicKey, signature}) -> bool
+func verifyMessage(in json.RawMessage) (any, error) {
+	a, err := parse[struct {
+		Kind, Message, PublicKey, Signature string
+		Alg                                 uint8
+	}](in)
+	if err != nil {
+		return nil, err
+	}
+	m, err := message32(a.Kind, a.Message)
+	if err != nil {
+		return nil, err
+	}
+	pubB, err := unhex(a.PublicKey)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := unhex(a.Signature)
+	if err != nil {
+		return nil, err
+	}
+	return pq.Verify(pq.PublicKey{Alg: pq.Alg(a.Alg), Bytes: pubB}, pqmsg.DomainEVM, m[:], sig), nil
+}
+
+func message32(kind, msg string) ([32]byte, error) {
+	var m [32]byte
+	switch kind {
+	case "text", "":
+		return pqmsg.HashText([]byte(msg)), nil
+	case "hash":
+		b, err := unhex(msg)
+		if err != nil || len(b) != 32 {
+			return m, errors.New("hash message must be 32 bytes of hex")
+		}
+		copy(m[:], b)
+		return m, nil
+	}
+	return m, fmt.Errorf("unknown message kind %q", kind)
 }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PQ Wallet · 确认</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="confirm.css">
+</head>
+<body>
+<header><strong>PQ Wallet</strong> <span class="muted" id="kind"></span></header>
+<p class="origin">来自 <b id="origin"></b></p>
+
+<section id="unlock" hidden>
+  <p>钱包已锁定，请先解锁。</p>
+  <label>密码<input id="password" type="password" autocomplete="current-password"></label>
+  <button id="btn-unlock">解锁</button>
+</section>
+
+<section id="body"></section>
+
+<p id="sign" class="muted" aria-live="polite"></p>
+<div class="actions">
+  <button id="btn-reject" class="secondary">拒绝</button>
+  <button id="btn-approve">确认</button>
+</div>
+<pre id="status" aria-live="polite"></pre>
+<script src="confirm.js" type="module"></script>
+</body>
+</html>

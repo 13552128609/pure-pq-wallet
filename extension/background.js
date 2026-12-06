@@ -1,3 +1,5 @@
+import { installDapp } from "./lib/dapp.js";
+
 // PQ Wallet service worker: routes requests, talks to the RPC node and keeps
 // non-secret state. Secrets never enter this context: signing happens in the
 // Worker owned by the offscreen document (offscreen.js -> worker.js).
@@ -94,7 +96,7 @@ async function lock() {
   await closeOffscreen(); // drops the Worker and its memory
   await chrome.alarms.clear("autolock");
 }
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === "autolock") lock(); });
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "autolock") lock().then(() => dapp.notifyAll()); });
 
 // -------------------------------------------------------------------- RPC --
 
@@ -256,7 +258,7 @@ const actions = {
     const vault = await vaultOrThrow();
     await core("revealMnemonic", { vault, password }); // proves the password
     await lock();
-    await chrome.storage.local.remove(["vault", "restored", "accounts", "imported", "selected"]);
+    await chrome.storage.local.remove(["vault", "restored", "accounts", "imported", "selected", "permissions"]);
     return true;
   },
 
@@ -400,6 +402,20 @@ const actions = {
   async coreInfo() { return core("ping"); },
 };
 
+// ------------------------------------------------------------ DApp bridge --
+
+const dapp = installDapp({
+  store, core, rpc, getNetwork, getNetworks, allAccounts, findAccount, refOf, isUnlocked, verifyNetwork,
+  unlock: (password) => actions.unlock({ password }),
+  switchNetwork: (id) => actions.switchNetwork({ id }),
+  addNetwork: (name, rpcUrl) => actions.addNetwork({ name, rpcUrl }),
+});
+Object.assign(actions, dapp.confirmActions);
+
+// Actions after which connected sites may see different accounts or chain.
+const STATE_CHANGING = new Set(["unlock", "lock", "createVault", "resetWallet", "selectAccount", "addAccount",
+  "switchNetwork", "addNetwork", "removeNetwork", "importKeystore", "removeImported"]);
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "background") return false;
   // Only our own extension pages may call these actions.
@@ -410,7 +426,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const fn = actions[msg.type];
   if (!fn) { sendResponse({ error: "unknown action " + msg.type }); return false; }
   fn(msg.params ?? {}).then(
-    (ok) => sendResponse({ ok }),
+    (ok) => { sendResponse({ ok }); if (STATE_CHANGING.has(msg.type)) dapp.notifyAll(); },
     (err) => sendResponse({ error: String(err?.message ?? err) }),
   );
   return true;

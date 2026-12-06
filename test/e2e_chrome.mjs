@@ -154,7 +154,7 @@ try {
   // ---- popup renders the account list
   const popup = await openPage(chrome, `chrome-extension://${id}/popup.html`);
   await new Promise((r) => setTimeout(r, 1500));
-  check("popup lists accounts", (await popup.evaluate("document.getElementById('accounts').textContent")).includes(hd[0].address));
+  check("popup lists accounts", await popup.evaluate(`[...document.querySelectorAll("#accounts .row")].some(r => r.title.includes(${JSON.stringify(hd[0].address)}))`));
 
   // ---- delete wallet
   check("reset with wrong password refused", await refused("resetWallet", { password: "wrong" }));

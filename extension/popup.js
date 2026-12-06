@@ -124,6 +124,7 @@ async function render() {
   show("main");
   renderAccounts();
   renderNetworks();
+  renderSites();
   const cur = state.accounts.find((a) => a.address === state.selected);
   $("send-from").textContent = cur ? short(cur.address) : "（请先连接网络）";
 }
@@ -137,10 +138,11 @@ function renderAccounts() {
   box.replaceChildren(...state.accounts.map((a) => {
     const row = document.createElement("div");
     row.className = "row acct";
-    row.title = a.path ?? "导入的 keystore 账户";
     const main = document.createElement("div");
     main.className = "grow";
-    main.textContent = (a.address === state.selected ? "● " : "○ ") + a.address;
+    const addr = Object.assign(document.createElement("span"), { className: "addr", textContent: short(a.address) });
+    main.append(a.address === state.selected ? "● " : "○ ", addr);
+    row.title = `${a.address}\n${a.path ?? "导入的 keystore 账户"}`;
     const bal = document.createElement("div");
     bal.className = "muted";
     call("getBalance", { address: a.address }).then((b) => { bal.textContent = `${formatCoin(b)} PQC`; }, () => {});
@@ -180,6 +182,21 @@ function renderNetworks() {
       del.onclick = () => busy(del, "", async () => { await call("removeNetwork", { id: n.id }); await render(); });
       row.append(del);
     }
+    return row;
+  }));
+}
+
+async function renderSites() {
+  const sites = await call("connectedSites");
+  const box = $("sites");
+  if (!sites.length) { box.textContent = "没有网站连接到钱包。"; return; }
+  box.replaceChildren(...sites.map((s) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const main = Object.assign(document.createElement("div"), { className: "grow", textContent: `${s.origin} · ${s.accounts.map(short).join(", ")}` });
+    const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "断开" });
+    del.onclick = () => busy(del, "", async () => { await call("disconnectSite", { origin: s.origin }); await renderSites(); });
+    row.append(main, del);
     return row;
   }));
 }

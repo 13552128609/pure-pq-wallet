@@ -12,6 +12,7 @@ import (
 	"github.com/wanchain/pure-pq-chain/crypto/pq"
 	"github.com/wanchain/pure-pq-wallet/bip39"
 	"github.com/wanchain/pure-pq-wallet/pqhd"
+	"github.com/wanchain/pure-pq-wallet/pqmsg"
 	"github.com/wanchain/pure-pq-wallet/txbuild"
 	"github.com/wanchain/pure-pq-wallet/vault"
 )
@@ -346,4 +347,15 @@ func RevealMnemonic(vaultJSON []byte, password string) (mnemonic string, hasPass
 	defer sec.Wipe()
 	m, err := sec.Mnemonic()
 	return m, sec.Passphrase != "", err
+}
+
+// SignMessage signs a 32-byte message under the precompile's context
+// (pqmsg.DomainEVM) with the account ref selects on chain.
+func (s *Session) SignMessage(chain uint64, ref Ref, msg [32]byte) (*pq.PrivateKey, []byte, error) {
+	k, err := s.Key(chain, ref)
+	if err != nil {
+		return nil, nil, err
+	}
+	sig, err := k.Sign(pqmsg.DomainEVM, msg[:])
+	return k, sig, err
 }

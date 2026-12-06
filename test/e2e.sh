@@ -50,10 +50,27 @@ for name in abandon-128s-acct0 abandon-128s-acct2; do
 done
 export PQ_KEYSTORE=$KS PQ_KEYSTORE_PASSWORD_FILE=$D/password.txt PQ_CLI=$WORK/bin/pqwallet
 
+# Contracts for the DApp test (artifacts from the chain repo): an ERC-20 with
+# tokens for account #0, and PQVerifyDemo (calls the 0x…0901 precompile).
+export PQ_PASSWORD=$(cat "$D/password.txt")
+ACCT0=$(python3 -c "import json;print([v for v in json.load(open('$ROOT/pqhd/testdata/pqhd-v1.json')) if v['name']=='abandon-128s-acct0'][0]['address'])")
+PQ_TOKEN=$("$WORK/bin/pqwallet" token deploy --rpc "$RPC" --key "$KS" --name "Test PQ Token" --symbol TPQ --supply 1000000 | sed -n 's/^token: \(0x[0-9a-fA-F]*\).*/\1/p')
+"$WORK/bin/pqwallet" token transfer --rpc "$RPC" --key "$KS" --token "$PQ_TOKEN" --to "$ACCT0" --amount 1000 >/dev/null
+PQ_VERIFIER=$("$WORK/bin/pqwallet" deploy --rpc "$RPC" --key "$KS" --artifact "$CHAIN/contracts/build/PQVerifyDemo.json" | sed -n 's/^contract: \(0x[0-9a-fA-F]*\).*/\1/p')
+unset PQ_PASSWORD
+export PQ_TOKEN PQ_VERIFIER
+say "token $PQ_TOKEN, PQVerifyDemo $PQ_VERIFIER"
+
 rc=0
 say "== Chrome extension end-to-end =="
 PQ_RPC=$RPC node "$ROOT/test/e2e_chrome.mjs" || rc=1
+say "== DApp end-to-end (provider, confirmation window, pre-signing) =="
+PQ_RPC=$RPC node "$ROOT/test/e2e_dapp.mjs" || rc=1
 say "== ethers v6 BrowserProvider compatibility =="
 PQ_RPC=$RPC node "$ROOT/test/ethers_compat.mjs" || rc=1
+if [ "${SHOTS:-0}" = 1 ]; then
+  say "== screenshots -> $WORK/shots =="
+  PQ_RPC=$RPC SHOTS_DIR=$WORK/shots node "$ROOT/test/screenshots.mjs" || rc=1
+fi
 [ $rc -eq 0 ] && say "RESULT: e2e PASSED" || say "RESULT: e2e FAILED"
 exit $rc

@@ -1,0 +1,9 @@
+body { width: auto; max-width: 100%; }
+.origin { margin: 4px 0 10px; word-break: break-all; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 8px 0; }
+dt { color: var(--muted); }
+dd { margin: 0; word-break: break-all; }
+.warn { border: 1px solid #c62828; color: #c62828; border-radius: 6px; padding: 6px 8px; margin: 8px 0; }
+.msg { white-space: pre-wrap; word-break: break-word; border: 1px solid var(--line); border-radius: 6px; padding: 8px; max-height: 220px; overflow: auto; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+.acct-opt { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; word-break: break-all; font-family: ui-monospace, monospace; font-size: 12px; }
