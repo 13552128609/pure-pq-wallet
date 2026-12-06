@@ -37,7 +37,7 @@ Dec 4, 2026 · @Jacob
 - `content_security_policy.extension_pages`：`script-src 'self' 'wasm-unsafe-eval'; object-src 'self';`。
 - 代码与 WASM 全部打包进扩展，MV3 不允许加载远程代码。
 
-**为什么用 offscreen 文档**：Chrome 文档没有说明扩展 service worker 能否创建 Web Worker，而 offscreen API 明确提供 `WORKERS` reason，且这类文档没有生命周期上限。每个扩展同时只能有一个 offscreen 文档，里面只能用 `runtime` API，正合签名隔离的需要。WASM 能否直接在 service worker 里实例化文档也未写明，M1 需实测，但不影响本设计。
+**为什么用 offscreen 文档**：Chrome 文档没有说明扩展 service worker 能否创建 Web Worker，而 offscreen API 明确提供 `WORKERS` reason，且这类文档没有生命周期上限。每个扩展同时只能有一个 offscreen 文档，里面只能用 `runtime` API，正合签名隔离的需要。WASM 能否直接在 service worker 里实例化，文档也未写明；M1 的做法是只在 offscreen 文档的 Worker 里加载 WASM，已在 Chrome 157 上验证可行，因此不需要在 service worker 里实例化（见“M1 已验证的问题”）。
 
 ## 助记词 → SLH-DSA 账户派生方案（PQHD v1）
 
@@ -69,7 +69,7 @@ Dec 4, 2026 · @Jacob
 
 **金库格式**（JSON，`version: 1`）
 
-- `kdf`：Argon2id，默认沿用 `pq.StandardKDF`（t=3、m=64 MiB、p=4）、随机 16 B salt。Go WASM 单线程，p=4 只影响结果不影响并行，解锁耗时需实测（目标 ≤ 2 s，超出则在创建时自动下调 t）。
+- `kdf`：Argon2id，默认沿用 `pq.StandardKDF`（t=3、m=64 MiB、p=4）、随机 16 B salt。Go WASM 单线程，p=4 只影响结果不影响并行，解锁耗时目标 ≤ 2 s，超出则在创建时自动下调 t。M1 在 Chrome 157 的 WASM 中实测为 0.8–0.9 s，保留标准参数。
 - `cipher`：AES-256-GCM，12 B 随机 nonce，每次重新加密都换 nonce；AAD = `"PQWALLET/VAULT/v1"`。
 - 明文内容：BIP39 熵（不存助记词字符串）、可选 BIP39 口令、导入的独立私钥、硬件/二维码账户的公钥；账户名、地址等非秘密元数据放在金库外，锁定状态下也能显示余额。
 
@@ -116,7 +116,7 @@ Provider 遵循 [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) 的 `request
 
 - 在 `sdk/js` 新增 `PQBrowserSigner`（ethers v6 `AbstractSigner`），与现有 `PQWallet` 对外接口一致：`sendTransaction` → `eth_sendTransaction`，`signTransaction` → `pq_signTransaction`，`signForContract` / `signTextForContract` → `pq_signMessage`，`signMessage` / `signTypedData` 如 `PQWallet` 一样报错。返回的 `TransactionResponse` 同样挂上 `NO_ECDSA` 占位签名。
 - 现有 DApp 从私钥切到扩展只需换一行：`new PQWallet(key, provider)` → `new PQBrowserSigner(window.pqchain, provider)`，`ethers.Contract` 代码不动。
-- 需验证：ethers 自带的 `BrowserProvider.getSigner()` 发交易后会拉 `eth_getTransactionByHash` 解析，而节点返回的交易没有 v/r/s（只有 `sigAlg`、`publicKey`）。若解析失败，推荐 DApp 使用 `PQBrowserSigner`，或在 `rpcapi` 返回固定的占位 v/r/s。
+- ethers 自带的 `BrowserProvider.getSigner()` 发交易后会拉 `eth_getTransactionByHash` 解析，而节点返回的交易没有 v/r/s（只有 `sigAlg`、`publicKey`）。M1 实测确认会解析失败；provider 对读请求的返回统一经过 `extension/lib/ethcompat.js` 规范化后，ethers 可以正常使用（见“M1 已验证的问题”）。
 
 ## 交易签名流程与体验
 
@@ -239,13 +239,33 @@ Provider 遵循 [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) 的 `request
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
 | DApp 依赖 `personal_sign` / EIP-712 登录与 permit | 这些功能无法使用 | 提供 `pq_signMessage` + PQVerify 合约示例和登录消息规范；在 FAQ 中说明 |
-| ethers `BrowserProvider` 解析无 v/r/s 的交易失败 | 现成代码发交易后报错 | M1 就做兼容性测试；推 `PQBrowserSigner`，必要时 `rpcapi` 返回占位 v/r/s |
+| ethers `BrowserProvider` 解析无 v/r/s 的交易失败 | 现成代码发交易后报错 | M1 已确认会失败；provider 用 `ethcompat.js` 补占位 v/r/s 和 `difficulty` 后通过；长期可在 `rpcapi` 直接返回占位字段 |
 | 低端电脑 WASM 签名超过 5 s | 确认后等待明显 | 预签名掩盖阅读时间；提供本地原生助手（方案 B）；顶层树缓存优化 |
 | WASM 7.9 MB 拖慢解锁与首次加载 | popup 打开慢 | WASM 只在签名 Worker 加载，popup 不加载；评估 TinyGo 或 `-ldflags=-s -w` 缩小体积 |
 | 无 xpub，硬件/二维码账户新增需重新配对 | 体验比 MetaMask 差 | 配对时预先导出前 5 个账户 |
 | Ledger 上 128f 签名过慢或审核不通过 | 方案 C 无法落地 | 以实测为门槛；二维码方案始终可用 |
 | PQHD 是自定标准 | 其他钱包可能不兼容 | 公开规范和测试向量，一旦发布不再更改 v1 |
 | Firefox 与 Chrome 后台模型不同 | 双份代码路径 | 把“签名宿主”抽象成一层：Chrome = offscreen + Worker，Firefox = 事件页 + Worker |
+
+**M1 已验证的问题（2026-12-06）**
+
+以下三个问题在设计阶段无法从文档确定，M1 用真实 Chrome 157 和本地 devnet 做了实测。测试脚本为 `test/e2e.sh`，完整数据见 [M1 结果](m1.md) 和证据日志 `test/evidence/m1-e2e-2026-12-06.log`。
+
+1. **WASM 能否在扩展 service worker 中直接实例化**
+   - 结论：不需要。签名核心只在 offscreen 文档（reason `WORKERS`）的专用 Worker 里加载，service worker 不加载 WASM。
+   - 实测：Chrome 157 中扩展加载正常，Worker 内 WASM 加载 213–271 ms，后续创建金库、派生账户、签名均在该 Worker 中完成。
+   - 影响：架构保持不变；service worker 被回收也不会丢失解锁状态。
+
+2. **Argon2id 64 MiB 在 WASM 中的解锁耗时**
+   - 结论：0.8–0.9 s，低于 2 s 的目标，保留标准参数（t=3、m=64 MiB、p=4），不需要自动下调。
+   - 实测：首次解锁 800–854 ms，重新解锁 836–944 ms；同时派生一个 128s 账户约 0.7–0.8 s，签名一笔 128s 转账 4.9 s。测试时机器的磁盘和 CPU 被其他任务占用，签名耗时偏保守（同机原生 Go 签名 1.7 s）。
+   - 影响：解锁体验可接受；签名耗时证实了预签名的必要性。
+
+3. **ethers `BrowserProvider` 能否解析没有 v/r/s 的交易**
+   - 结论：直接对接节点时不能，规范化后可以。
+   - 实测（原始返回）：`signer.sendTransaction` 与 `provider.getTransaction` 报 “missing r”；`getBlock(n, true)` 因 `difficulty` 为 null 报错。`getNetwork`、`getBalance`、`waitForTransaction` 正常。
+   - 实测（规范化后）：`extension/lib/ethcompat.js` 给交易补上占位 `v=27, r=s=1`（与 `sdk/js` `PQWallet` 的 `NO_ECDSA` 标记相同，不是有效的 ECDSA 签名），给区块补上 `difficulty=0`，`sigAlg`、`publicKey` 等真实字段不变。此后 `sendTransaction`、`wait`、`getTransaction`、`getBlock(…, true)` 全部通过，`signMessage` 按设计以 4200 拒绝。
+   - 影响：M3 的 provider 对所有读请求套用 `ethcompat.js`。若希望区块浏览器等其他以太坊工具也能直接使用，可在链端 `rpcapi` 直接返回这些占位字段，需由链端决定。
 
 **待决问题**
 
