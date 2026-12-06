@@ -12,8 +12,14 @@ worker.onmessage = (e) => {
   if (p) { pending.delete(id); p(result); }
 };
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+// Only the extension's own service worker may use the signing Worker. Content
+// scripts can also reach extension pages with runtime.sendMessage, so check the
+// sender: same extension, not from a tab, and sent by background.js.
+const BACKGROUND_URL = chrome.runtime.getURL("background.js");
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "offscreen") return false;
+  if (sender.id !== chrome.runtime.id || sender.tab || sender.url !== BACKGROUND_URL) return false;
   const id = nextId++;
   pending.set(id, sendResponse);
   worker.postMessage({ id, method: msg.method, params: msg.params ?? {} });

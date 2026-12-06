@@ -25,7 +25,7 @@ async function shot(sessionId, name, width = 360, height = 640, dark = false) {
   console.log("wrote", name);
 }
 try {
-  const { id } = await chrome.send("Extensions.loadUnpacked", { path: join(ROOT, "extension") });
+  const { id } = await chrome.send("Extensions.loadUnpacked", { path: process.env.PQ_EXT_DIR ?? join(ROOT, "extension") });
   await sleep(500);
   const p = await openPage(chrome, `chrome-extension://${id}/popup.html`);
   const call = async (type, params = {}) => {
@@ -44,11 +44,11 @@ try {
   await p.evaluate("location.reload()").catch(() => {});
   await sleep(2000);
   await shot(p.sessionId, "2-accounts");
-  await p.evaluate("document.querySelector('[data-tab=settings]').click(); 1");
+  await p.evaluate("(document.querySelector('[data-tab=settings]').click(), 1)");
   await shot(p.sessionId, "3-settings", 360, 900);
 
   const d = await openPage(chrome, `http://127.0.0.1:${PORT}/`);
-  await d.evaluate("window.pc = app.connect(); 1");
+  await d.evaluate("(window.pc = app.connect(), 1)");
   let t;
   for (let i = 0; i < 100 && !t; i++) { t = (await chrome.send("Target.getTargets")).targetInfos.find((x) => x.url.includes("confirm.html")); await sleep(100); }
   const { sessionId: cs } = await chrome.send("Target.attachToTarget", { targetId: t.targetId, flatten: true });
@@ -56,7 +56,7 @@ try {
   await shot(cs, "4-confirm-connect", 420, 560);
   await chrome.send("Runtime.evaluate", { expression: "document.getElementById('btn-approve').click()" }, cs);
   await d.evaluate("window.pc");
-  await d.evaluate("window.ps = app.send('0x000000000000000000000000000000000000bEEF', '0.25'); 1");
+  await d.evaluate("(window.ps = app.send('0x000000000000000000000000000000000000bEEF', '0.25'), 1)");
   let t2;
   for (let i = 0; i < 100 && !t2; i++) { t2 = (await chrome.send("Target.getTargets")).targetInfos.find((x) => x.url.includes("confirm.html") && x.targetId !== t.targetId); await sleep(100); }
   const { sessionId: cs2 } = await chrome.send("Target.attachToTarget", { targetId: t2.targetId, flatten: true });

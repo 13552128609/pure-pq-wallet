@@ -1,11 +1,14 @@
 {
   "manifest_version": 3,
   "name": "PQ Wallet (dev)",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Post-quantum (SLH-DSA) wallet for PQ-Chain.",
   "minimum_chrome_version": "116",
   "background": {
     "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ],
     "type": "module"
   },
   "action": {
@@ -49,5 +52,11 @@
       ],
       "run_at": "document_start"
     }
-  ]
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "pqwallet@wanchain.org",
+      "strict_min_version": "128.0"
+    }
+  }
 }

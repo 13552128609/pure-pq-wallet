@@ -1,6 +1,6 @@
-// End-to-end test of the extension in real Chrome against a running devnet.
+// End-to-end test of the wallet in a real browser against a running devnet.
 //
-//   PQ_RPC=http://127.0.0.1:18660 PQ_KEYSTORE=... PQ_KEYSTORE_PASSWORD_FILE=... node test/e2e_chrome.mjs
+//   BROWSER=chrome|firefox PQ_RPC=http://127.0.0.1:18660 PQ_KEYSTORE=... PQ_KEYSTORE_PASSWORD_FILE=... node test/e2e_wallet.mjs
 //
 // Preconditions (test/e2e.sh): accounts #0 and #2 of the "abandon ... about"
 // mnemonic are funded; PQ_KEYSTORE is a funded pqwallet keystore.
@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChrome, openPage } from "./cdp.mjs";
+import { launchBrowser } from "./browser.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RPC = process.env.PQ_RPC ?? "http://127.0.0.1:18660";
@@ -36,20 +36,32 @@ async function rpc(method, params = []) {
 }
 const lc = (a) => a?.toLowerCase();
 
-const chrome = await launchChrome({ headless: process.env.HEADFUL !== "1" });
+const browser = await launchBrowser();
 try {
-  console.log("browser:", chrome.version.product);
-  metrics.browser = chrome.version.product;
-  const { id } = await chrome.send("Extensions.loadUnpacked", { path: join(ROOT, "extension") });
-  check("extension loads", !!id, id);
-  await new Promise((r) => setTimeout(r, 500));
-  const page = await openPage(chrome, `chrome-extension://${id}/popup.html`);
+  console.log("browser:", browser.product);
+  metrics.browser = browser.product;
+  const base = await browser.loadExtension(process.env.PQ_EXT_DIR ?? join(ROOT, "extension"));
+  check("extension loads", !!base, base);
+  const page = await browser.openPage(base + "popup.html");
   const call = async (type, params = {}) => {
     const r = await page.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type, params })})`);
     if (r?.error) throw new Error(r.error);
     return r.ok;
   };
   const refused = async (type, params) => { try { await call(type, params); return false; } catch { return true; } };
+  // Popup sends open the confirmation window (fee, nonce); approve it like a user.
+  let sendNo = 0;
+  const sendApproved = async (params) => {
+    const k = `__send${sendNo++}`;
+    await page.evaluate(`(window.${k} = chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type: "sendTransaction", params })}), 1)`);
+    const w = await browser.waitForPage("/confirm.html");
+    for (let i = 0; i < 100; i++) { if (await w.evaluate("/签名已就绪/.test(document.getElementById('sign').textContent)")) break; await new Promise((r) => setTimeout(r, 100)); }
+    const shown = await w.evaluate("document.getElementById('body').innerText");
+    await w.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
+    const r = await page.evaluate(`window.${k}`);
+    if (r?.error) throw new Error(r.error);
+    return { ...r.ok, shown };
+  };
   const storage = () => page.evaluate("chrome.storage.local.get(null)");
 
   // ---- signing core
@@ -81,7 +93,8 @@ try {
   const from2 = hd[2].address;
   await call("selectAccount", { address: from2 });
   const before = BigInt(await rpc("eth_getBalance", [RECIPIENT, "latest"]));
-  const sent = await call("sendTransaction", { to: RECIPIENT, value: AMOUNT.toString() });
+  const sent = await sendApproved({ to: RECIPIENT, value: AMOUNT.toString() });
+  check("popup send shows fee and nonce before signing", /最高手续费/.test(sent.shown) && /Nonce/.test(sent.shown));
   metrics.signMs = sent.signMs;
   metrics.txSize = sent.size;
   check("send from selected account #2", lc(sent.from) === lc(from2), `sign ${sent.signMs} ms, ${sent.size} bytes`);
@@ -101,7 +114,7 @@ try {
   metrics.importMs = Date.now() - t0;
   check("keystore imported", lc(imp.address) === lc("0x" + JSON.parse(ks).address.replace(/^0x/, "")), `${imp.address}, ${metrics.importMs} ms`);
   check("duplicate import refused", await refused("importKeystore", { keystore: ks, keystorePassword: ksPass, password: PASSWORD }));
-  const sent2 = await call("sendTransaction", { to: RECIPIENT, value: "1", from: imp.address });
+  const sent2 = await sendApproved({ to: RECIPIENT, value: "1", from: imp.address });
   receipt = null;
   for (let i = 0; i < 30 && !receipt; i++) { await new Promise((r) => setTimeout(r, 1000)); receipt = await call("getReceipt", { hash: sent2.hash }); }
   check("send from imported account", receipt?.status === "0x1" && lc(sent2.from) === lc(imp.address));
@@ -152,7 +165,7 @@ try {
   check("unlock again keeps 3 discovered accounts", (await call("getState")).accounts.length === 3, `${again.unlockMs} ms`);
 
   // ---- popup renders the account list
-  const popup = await openPage(chrome, `chrome-extension://${id}/popup.html`);
+  const popup = await browser.openPage(base + "popup.html");
   await new Promise((r) => setTimeout(r, 1500));
   check("popup lists accounts", await popup.evaluate(`[...document.querySelectorAll("#accounts .row")].some(r => r.title.includes(${JSON.stringify(hd[0].address)}))`));
 
@@ -165,7 +178,7 @@ try {
 } catch (e) {
   check("unexpected error", false, e.stack ?? e.message);
 } finally {
-  await chrome.close();
+  await browser.close();
 }
 console.log("METRICS " + JSON.stringify(metrics));
 process.exit(fails ? 1 : 0);

@@ -323,8 +323,9 @@ func (s *Session) RemoveImported(vaultJSON []byte, password, address string) ([]
 // ExportKeystore re-checks the wallet password and returns the account's key
 // as a pqwallet keystore encrypted under exportPassword.
 func (s *Session) ExportKeystore(vaultJSON []byte, password string, chain uint64, ref Ref, exportPassword string, p pq.KDFParams) ([]byte, error) {
-	if exportPassword == "" {
-		return nil, errors.New("empty export password")
+	// The exported file holds a raw key; require at least the wallet's own minimum.
+	if len(exportPassword) < 8 {
+		return nil, errors.New("export password must be at least 8 characters")
 	}
 	sec, err := vault.Decrypt(vaultJSON, password)
 	if err != nil {

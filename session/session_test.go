@@ -225,19 +225,22 @@ func TestImportExportKeystore(t *testing.T) {
 		t.Fatalf("sign imported: %v", err)
 	}
 	// Export: wallet password re-checked; result opens with the chain's DecryptKey.
-	if _, err := s.ExportKeystore(v2, "wrong", 7777, ref, "out", pq.LightKDF); err == nil {
+	if _, err := s.ExportKeystore(v2, "wrong", 7777, ref, "out-password", pq.LightKDF); err == nil {
 		t.Fatal("export with wrong wallet password")
 	}
-	out, err := s.ExportKeystore(v2, "pw", 7777, ref, "out", pq.LightKDF)
+	out, err := s.ExportKeystore(v2, "pw", 7777, ref, "out-password", pq.LightKDF)
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := pq.DecryptKey(out, "out")
+	back, err := pq.DecryptKey(out, "out-password")
 	if err != nil || back.Address() != ext.Address() {
 		t.Fatalf("exported keystore: %v", err)
 	}
+	if _, err := s.ExportKeystore(v2, "pw", 7777, ref, "short", pq.LightKDF); err == nil {
+		t.Fatal("short export password accepted")
+	}
 	// An HD account exports too, and matches the PQHD vector.
-	hd, err := s.ExportKeystore(v2, "pw", 7777, Ref{Type: TypeHD, Alg: 1, Index: 0}, "out", pq.LightKDF)
+	hd, err := s.ExportKeystore(v2, "pw", 7777, Ref{Type: TypeHD, Alg: 1, Index: 0}, "out-password", pq.LightKDF)
 	if err != nil {
 		t.Fatal(err)
 	}

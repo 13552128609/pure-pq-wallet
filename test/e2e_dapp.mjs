@@ -2,10 +2,10 @@
 // window.pqchain / EIP-6963, ethers v6 BrowserProvider and sdk/pqbrowser.js.
 // Confirmation windows are approved or rejected over CDP like a user would.
 //
-//   PQ_RPC=... PQ_TOKEN=0x.. PQ_VERIFIER=0x.. node test/e2e_dapp.mjs
+//   BROWSER=chrome|firefox PQ_RPC=... PQ_TOKEN=0x.. PQ_VERIFIER=0x.. node test/e2e_dapp.mjs
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChrome, openPage } from "./cdp.mjs";
+import { launchBrowser } from "./browser.mjs";
 import { serveDapp } from "./serve.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -27,30 +27,11 @@ function check(name, ok, detail = "") {
 }
 
 const server = await serveDapp({ root: ROOT, ethersFile: ETHERS, port: DAPP_PORT });
-const chrome = await launchChrome({ headless: process.env.HEADFUL !== "1" });
-const seen = new Set();
-
-async function attach(targetId) {
-  const { sessionId } = await chrome.send("Target.attachToTarget", { targetId, flatten: true });
-  await chrome.send("Runtime.enable", {}, sessionId);
-  return async (expression) => {
-    const r = await chrome.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId);
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result.value;
-  };
-}
+const browser = await launchBrowser();
 
 // Wait for the next confirmation window, then act on it like a user.
 async function confirmWindow({ approve = true, waitMs = 0, password = null, expectKind = null } = {}) {
-  let target = null;
-  for (let i = 0; i < 200 && !target; i++) {
-    const { targetInfos } = await chrome.send("Target.getTargets");
-    target = targetInfos.find((t) => t.url.includes("/confirm.html") && !seen.has(t.targetId));
-    if (!target) await sleep(100);
-  }
-  if (!target) throw new Error("no confirmation window appeared");
-  seen.add(target.targetId);
-  const ev = await attach(target.targetId);
+  const ev = (await browser.waitForPage("/confirm.html")).evaluate;
   for (let i = 0; i < 100; i++) {
     try { if (await ev("document.getElementById('kind').textContent") !== "") break; } catch { /* loading */ }
     await sleep(100);
@@ -59,23 +40,27 @@ async function confirmWindow({ approve = true, waitMs = 0, password = null, expe
     body: document.getElementById('body').innerText, locked: !document.getElementById('unlock').hidden })`);
   if (expectKind && view.kind !== expectKind) throw new Error(`expected ${expectKind}, got ${view.kind}`);
   if (password) {
-    await ev(`document.getElementById('password').value = ${JSON.stringify(password)}; document.getElementById('btn-unlock').click(); 1`);
-    for (let i = 0; i < 100; i++) { if (await ev("document.getElementById('unlock').hidden")) break; await sleep(100); }
+    await ev(`(document.getElementById('password').value = ${JSON.stringify(password)}, document.getElementById('btn-unlock').click(), 1)`);
+    for (let i = 0; i < 100; i++) {
+      const done = await ev("document.getElementById('unlock').hidden && !/解锁后|正在准备/.test(document.getElementById('body').innerText)");
+      if (done) break;
+      await sleep(100);
+    }
     view.afterUnlock = await ev("document.getElementById('body').innerText");
   }
   if (waitMs) await sleep(waitMs);
   view.signLine = await ev("document.getElementById('sign').textContent");
   const t0 = Date.now();
-  await ev(`document.getElementById(${JSON.stringify(approve ? "btn-approve" : "btn-reject")}).click(); 1`).catch(() => {});
+  await ev(`(document.getElementById(${JSON.stringify(approve ? "btn-approve" : "btn-reject")}).click(), 1)`).catch(() => {});
   view.clickedAt = t0;
   return view;
 }
 
 try {
-  metrics.browser = chrome.version.product;
-  const { id } = await chrome.send("Extensions.loadUnpacked", { path: join(ROOT, "extension") });
-  await sleep(500);
-  const ext = await openPage(chrome, `chrome-extension://${id}/popup.html`);
+  metrics.browser = browser.product;
+  console.log("browser:", browser.product);
+  const base = await browser.loadExtension(process.env.PQ_EXT_DIR ?? join(ROOT, "extension"));
+  const ext = await browser.openPage(base + "popup.html");
   const call = async (type, params = {}) => {
     const r = await ext.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type, params })})`);
     if (r?.error) throw new Error(r.error);
@@ -86,10 +71,10 @@ try {
   const st = await call("getState");
   const acct0 = st.accounts[0].address;
 
-  const page = await openPage(chrome, `http://127.0.0.1:${DAPP_PORT}/`);
+  const page = await browser.openPage(`http://127.0.0.1:${DAPP_PORT}/`);
   const dapp = page.evaluate;
   // run(expr) starts a promise in the page without blocking; result(name) awaits it.
-  const run = (name, expr) => dapp(`window.${name} = (${expr}).then(v => ({ ok: v }), e => ({ err: { message: e.message, code: e.code, shortMessage: e.shortMessage, info: e.info?.error ?? e.error ?? null } })); 1`);
+  const run = (name, expr) => dapp(`(window.${name} = (${expr}).then(v => ({ ok: v }), e => ({ err: { message: e.message, code: e.code, shortMessage: e.shortMessage, info: e.info?.error ?? e.error ?? null } })), 1)`);
   const result = (name) => dapp(`window.${name}`);
 
   // ---- discovery and read-only access
@@ -101,6 +86,8 @@ try {
   const r0 = await dapp("app.raw('eth_sendTransaction', [{to: '0x000000000000000000000000000000000000bEEF'}]).catch(e => e.code)");
   check("unconnected site cannot request a transaction", r0 === 4100, `code ${r0}`);
   const r1 = await dapp("app.raw('personal_sign', ['0x00', '0x00']).catch(e => e.code)");
+  const rr = await dapp("app.raw('eth_blockNumber').catch(e => e.code)");
+  check("unconnected site cannot use the wallet's node (4100)", rr === 4100, `code ${rr}`);
   check("personal_sign is unsupported (4200)", r1 === 4200);
 
   // ---- connect
@@ -109,6 +96,30 @@ try {
   check("connect confirmation shows the site origin", cv.origin === `http://127.0.0.1:${DAPP_PORT}`, cv.origin);
   const conn = await result("pConnect");
   check("connected account is the selected one", conn.ok === acct0, conn.ok ?? JSON.stringify(conn.err));
+
+  // ---- review regressions (M4 security review)
+  const nets0 = (await call("getState")).networks.length;
+  await run("pAdd", `app.raw('wallet_addEthereumChain', [{ chainId: '0x3e7', chainName: '本地 devnet', rpcUrls: [${JSON.stringify(RPC.replace("127.0.0.1", "localhost"))}] }])`);
+  await confirmWindow({ expectKind: "添加网络" });
+  const add = await result("pAdd");
+  const stA = await call("getState");
+  check("addEthereumChain whose node reports another chainId is not saved and does not switch",
+    !!add.err && stA.networks.length === nets0 && stA.network.chainId === 7777, add.err?.message ?? "");
+  const badData = await dapp(`app.raw('eth_sendTransaction', [{ to: ${JSON.stringify(RECIPIENT)}, data: 'a9059cbb' }]).catch(e => e.code)`);
+  check("data without 0x prefix is refused (-32602)", badData === -32602);
+  await run("pBusy", `app.send(${JSON.stringify(RECIPIENT)}, "0.0001")`);
+  const busyWin = await browser.waitForPage("/confirm.html"); // the first request now holds the site's slot
+  const busy = await dapp(`Promise.race([app.raw('eth_sendTransaction', [{ to: ${JSON.stringify(RECIPIENT)} }]).catch(e => e.code),
+    new Promise(r => setTimeout(() => r("timeout"), 10000))])`);
+  check("second request while one is pending is refused (-32002)", busy === -32002, `code ${busy}`);
+  await busyWin.evaluate("(document.getElementById('btn-reject').click(), 1)").catch(() => {});
+  await result("pBusy");
+  const word = (h) => h.replace(/^0x/, "").toLowerCase().padStart(64, "0");
+  const tfData = "0x23b872dd" + word(acct0) + word(RECIPIENT) + word((5n).toString(16));
+  await run("pTF", `app.raw('pq_signTransaction', [{ from: ${JSON.stringify(acct0)}, to: ${JSON.stringify(TOKEN ?? RECIPIENT)}, data: ${JSON.stringify(tfData)}, gas: '0x30000' }])`);
+  const tf = await confirmWindow({ approve: false });
+  check("transferFrom shows from, to and amount", tf.body.includes("转出方") && tf.body.toLowerCase().includes(RECIPIENT.toLowerCase()) && tf.body.includes("5（最小单位）"));
+  await result("pTF");
 
   // ---- native transfer with pre-signing: the user reads for 6 s, then approves
   await run("pSend", `app.send(${JSON.stringify(RECIPIENT)}, "0.001")`);
@@ -191,15 +202,7 @@ try {
 
   // ---- closing the window rejects
   await run("pClose", `app.send(${JSON.stringify(RECIPIENT)}, "5")`);
-  {
-    let t = null;
-    for (let i = 0; i < 100 && !t; i++) {
-      t = (await chrome.send("Target.getTargets")).targetInfos.find((x) => x.url.includes("/confirm.html") && !seen.has(x.targetId));
-      if (!t) await sleep(100);
-    }
-    seen.add(t.targetId);
-    await chrome.send("Target.closeTarget", { targetId: t.targetId });
-  }
+  await browser.closePage(await browser.waitForPage("/confirm.html"));
   const cl = await result("pClose");
   check("closing the confirmation window rejects", (cl.err?.info?.code ?? cl.err?.code) === 4001 || cl.err?.code === "ACTION_REJECTED");
 
@@ -211,7 +214,7 @@ try {
 } catch (e) {
   check("unexpected error", false, e.stack ?? e.message);
 } finally {
-  await chrome.close();
+  await browser.close();
   server.close();
 }
 console.log("METRICS " + JSON.stringify(metrics));

@@ -2,3 +2,4 @@ test/.work/
 # build outputs (scripts/build.sh)
 extension/wasm/wallet.wasm
 extension/wasm/wasm_exec.js
+dist/

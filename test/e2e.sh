@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # End-to-end: build the chain node and the wallet WASM, start a one-validator
 # devnet, fund the PQHD test account, then
-#   1. drive the extension in real Chrome (test/e2e_chrome.mjs)
-#   2. run the ethers v6 BrowserProvider compatibility test (test/ethers_compat.mjs)
+#   1. wallet flows in real browsers (test/e2e_wallet.mjs)
+#   2. DApp flows: provider, confirmation window, pre-signing (test/e2e_dapp.mjs)
+#   3. ethers v6 BrowserProvider compatibility (test/ethers_compat.mjs)
+# BROWSERS="chrome firefox" (default) selects the browsers for 1 and 2.
 #
-#   test/e2e.sh            # needs ../pure-pq-chain, Go 1.25, Node 20+, google-chrome
+#   test/e2e.sh            # needs ../pure-pq-chain, Go 1.25, Node 20+, google-chrome, firefox + geckodriver
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CHAIN=${PQ_CHAIN:-$ROOT/../pure-pq-chain}
@@ -22,9 +24,13 @@ if [ "${REBUILD_CHAIN:-0}" = 1 ] || [ ! -x "$WORK/bin/pqnode" ] || [ ! -x "$WORK
 else
   say "reuse $WORK/bin/pqnode, pqwallet (REBUILD_CHAIN=1 to rebuild)"
 fi
-say "build extension/wasm/wallet.wasm"
-(cd "$ROOT" && GOOS=js GOARCH=wasm go build -trimpath -ldflags='-s -w' -o extension/wasm/wallet.wasm ./cmd/walletwasm)
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$ROOT/extension/wasm/wasm_exec.js"
+say "build packages (scripts/package.sh); the tests load the packaged extension for each browser"
+"$ROOT/scripts/package.sh" >/dev/null
+VERSION=$(node -p "require('$ROOT/extension/manifest.json').version")
+for B in chrome firefox; do
+  rm -rf "$WORK/ext-$B"; mkdir -p "$WORK/ext-$B"
+  (cd "$WORK/ext-$B" && unzip -q "$ROOT/dist/pqwallet-$B-$VERSION.zip")
+done
 say "wallet.wasm $(du -h "$ROOT/extension/wasm/wallet.wasm" | cut -f1)"
 
 rm -rf "$D"
@@ -62,15 +68,22 @@ export PQ_TOKEN PQ_VERIFIER
 say "token $PQ_TOKEN, PQVerifyDemo $PQ_VERIFIER"
 
 rc=0
-say "== Chrome extension end-to-end =="
-PQ_RPC=$RPC node "$ROOT/test/e2e_chrome.mjs" || rc=1
-say "== DApp end-to-end (provider, confirmation window, pre-signing) =="
-PQ_RPC=$RPC node "$ROOT/test/e2e_dapp.mjs" || rc=1
+for B in ${BROWSERS:-chrome firefox}; do
+  say "== [$B] wallet end-to-end =="
+  export PQ_EXT_DIR=$WORK/ext-$B
+  BROWSER=$B PQ_RPC=$RPC node "$ROOT/test/e2e_wallet.mjs" || rc=1
+  say "== [$B] DApp end-to-end (provider, confirmation window, pre-signing) =="
+  BROWSER=$B PQ_RPC=$RPC node "$ROOT/test/e2e_dapp.mjs" || rc=1
+  if [ "${SKIP_IDLE:-0}" != 1 ]; then
+    say "== [$B] stays unlocked while idle (75 s) =="
+    BROWSER=$B node "$ROOT/test/e2e_idle.mjs" || rc=1
+  fi
+done
 say "== ethers v6 BrowserProvider compatibility =="
 PQ_RPC=$RPC node "$ROOT/test/ethers_compat.mjs" || rc=1
 if [ "${SHOTS:-0}" = 1 ]; then
   say "== screenshots -> $WORK/shots =="
-  PQ_RPC=$RPC SHOTS_DIR=$WORK/shots node "$ROOT/test/screenshots.mjs" || rc=1
+  PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC SHOTS_DIR=$WORK/shots node "$ROOT/test/screenshots.mjs" || rc=1
 fi
 [ $rc -eq 0 ] && say "RESULT: e2e PASSED" || say "RESULT: e2e FAILED"
 exit $rc

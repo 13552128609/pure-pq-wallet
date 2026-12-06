@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get("id");
 let req = null;
 let chosen = null;
+let submitted = false; // the polling re-render must not re-enable the buttons
 
 async function call(type, params) {
   const r = await chrome.runtime.sendMessage({ target: "background", type, params });
@@ -53,7 +54,7 @@ function render() {
     }
   } else if (req.kind === "tx" || req.kind === "signTx") {
     const t = v.tx;
-    if (!t) { body.textContent = "解锁后显示交易详情。"; }
+    if (!t) { body.textContent = req.unlocked ? "正在准备交易…" : "解锁后显示交易详情。"; }
     else {
       body.append(dl([
         ["网络", `${v.network.name}（chainId ${v.network.chainId}）`],
@@ -61,7 +62,7 @@ function render() {
         [t.create ? "操作" : "接收方", t.create ? "部署新合约" : t.to],
         ["金额", coin(t.value)],
         ["调用", t.call ?? (t.dataBytes ? `${t.selector ?? ""}（${t.dataBytes} 字节数据）` : null)],
-        ["代币参数", t.tokenArgs ? `${t.tokenArgs.address}，数量 ${t.tokenArgs.amount}（最小单位）` : null],
+        ...(t.args ?? []),
         ["Gas 上限", t.gas],
         ["Gas 价格", `${t.gasPrice} wei`],
         ["最高手续费", coin(t.maxFee)],
@@ -79,6 +80,7 @@ function render() {
       body.append(Object.assign(document.createElement("p"), { textContent: "网站请求你签名以下文本（不会产生交易，也不花费手续费）：" }));
       body.append(Object.assign(document.createElement("div"), { className: "msg", textContent: v.message }));
     }
+    body.append(dl([["签名账户", v.from ?? "解锁后确定"], ["网络", v.network ? `${v.network.name}（chainId ${v.network.chainId}）` : null]]));
   } else if (req.kind === "switch") {
     body.append(dl([["当前网络", v.from], ["切换到", `${v.to}（chainId ${v.chainId}）`]]));
   } else if (req.kind === "addChain") {
@@ -89,7 +91,8 @@ function render() {
   $("sign").textContent = s.state === "signing" ? "正在后台预签名…（可以先阅读交易内容）"
     : s.state === "done" ? `签名已就绪（${s.ms} ms），确认后立即发送`
     : s.state === "error" ? "签名失败：" + s.error : "";
-  $("btn-approve").disabled = !req.unlocked;
+  $("btn-approve").disabled = submitted || !req.unlocked;
+  $("btn-reject").disabled = submitted;
 }
 
 async function refresh() {
@@ -106,6 +109,8 @@ $("btn-unlock").onclick = async () => {
 $("password").onkeydown = (e) => { if (e.key === "Enter") $("btn-unlock").click(); };
 
 $("btn-approve").onclick = async () => {
+  if (submitted) return;
+  submitted = true;
   $("btn-approve").disabled = true;
   $("btn-reject").disabled = true;
   $("status").textContent = req.sign?.state === "signing" ? "等待签名完成后发送…" : "处理中…";

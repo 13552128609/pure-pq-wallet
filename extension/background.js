@@ -52,13 +52,42 @@ async function allAccounts(network) {
 }
 
 // ----------------------------------------------------------- signing core --
+//
+// The signing Worker needs a long-lived DOM context ("signing host"):
+//   Chrome:  an offscreen document (reason WORKERS) owns the Worker, because a
+//            service worker is stopped when idle and cannot host it reliably.
+//   Firefox: there is no offscreen API; the MV3 background is an event page
+//            (a DOM document) and owns the Worker directly.
+
+const HAS_OFFSCREEN = typeof chrome.offscreen?.createDocument === "function";
 
 let creating = null;
-async function hasOffscreen() {
+let directWorker = null; // Firefox
+let directPending = new Map();
+let directNext = 1;
+// Firefox suspends an idle event page after ~30 s, which would kill the Worker
+// and lock the wallet. While the signing Worker exists, a cheap extension API
+// call every 20 s resets the idle timer; the 15-minute auto-lock alarm still
+// applies, and closeSigner() stops the keep-alive.
+let keepAlive = null;
+
+async function hasSigner() {
+  if (!HAS_OFFSCREEN) return directWorker !== null;
   return (await chrome.runtime.getContexts({ contextTypes: ["OFFSCREEN_DOCUMENT"] })).length > 0;
 }
-async function ensureOffscreen() {
-  if (await hasOffscreen()) return;
+async function ensureSigner() {
+  if (!HAS_OFFSCREEN) {
+    if (!directWorker) {
+      directWorker = new Worker("worker.js");
+      keepAlive = setInterval(() => chrome.runtime.getPlatformInfo().catch(() => {}), 20_000);
+      directWorker.onmessage = (e) => {
+        const p = directPending.get(e.data.id);
+        if (p) { directPending.delete(e.data.id); p(e.data.result); }
+      };
+    }
+    return;
+  }
+  if (await hasSigner()) return;
   creating ??= chrome.offscreen.createDocument({
     url: "offscreen.html",
     reasons: ["WORKERS"],
@@ -66,15 +95,30 @@ async function ensureOffscreen() {
   }).finally(() => { creating = null; });
   await creating;
 }
-async function closeOffscreen() {
-  if (await hasOffscreen()) await chrome.offscreen.closeDocument();
+async function closeSigner() {
+  if (!HAS_OFFSCREEN) {
+    directWorker?.terminate(); // drops the Worker and its memory
+    directWorker = null;
+    clearInterval(keepAlive);
+    keepAlive = null;
+    for (const p of directPending.values()) p({ error: "signer closed" });
+    directPending = new Map();
+    return;
+  }
+  if (await hasSigner()) await chrome.offscreen.closeDocument();
 }
 
 let lastCoreMs = 0;
 // core(method, params) -> result; throws on {error}
 async function core(method, params = {}) {
-  await ensureOffscreen();
-  const r = await chrome.runtime.sendMessage({ target: "offscreen", method, params });
+  await ensureSigner();
+  let r;
+  if (HAS_OFFSCREEN) {
+    r = await chrome.runtime.sendMessage({ target: "offscreen", method, params });
+  } else {
+    const id = directNext++;
+    r = await new Promise((resolve) => { directPending.set(id, resolve); directWorker.postMessage({ id, method, params }); });
+  }
   if (!r) throw new Error("signer unavailable");
   if ("error" in r) throw new Error(r.error);
   lastCoreMs = r.ms;
@@ -82,7 +126,7 @@ async function core(method, params = {}) {
 }
 
 async function isUnlocked() {
-  if (!(await hasOffscreen())) return false; // no worker, no secrets
+  if (!(await hasSigner())) return false; // no worker, no secrets
   return (await core("status")).unlocked;
 }
 async function requireUnlocked() {
@@ -92,8 +136,8 @@ async function requireUnlocked() {
 function touch() { chrome.alarms.create("autolock", { delayInMinutes: AUTO_LOCK_MINUTES }); }
 
 async function lock() {
-  try { if (await hasOffscreen()) await core("lock"); } catch { /* worker gone is locked too */ }
-  await closeOffscreen(); // drops the Worker and its memory
+  try { if (await hasSigner()) await core("lock"); } catch { /* worker gone is locked too */ }
+  await closeSigner(); // drops the Worker and its memory
   await chrome.alarms.clear("autolock");
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === "autolock") lock().then(() => dapp.notifyAll()); });
@@ -269,18 +313,29 @@ const actions = {
 
   // ---- networks ----
 
-  async addNetwork({ name, rpcUrl }) {
+  // addNetwork({name, rpcUrl, expectChainId?, fromSite?}). From a site
+  // (wallet_addEthereumChain) the node must report expectChainId, a chainId the
+  // wallet already has is refused (a site must not add a second RPC for the
+  // user's chain), and the current network is not switched.
+  async addNetwork({ name, rpcUrl, expectChainId = null, fromSite = false }) {
     const url = new URL(rpcUrl);
     const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
     if (url.protocol !== "https:" && !local) throw new Error("非本机节点必须使用 HTTPS");
     const h = await handshake(url.href);
+    if (expectChainId != null && h.chainId !== expectChainId) {
+      throw new Error(`节点实际 chainId 为 ${h.chainId}，与请求的 ${expectChainId} 不符，未添加`);
+    }
     const networks = await getNetworks();
+    if (fromSite && networks.some((n) => n.chainId === h.chainId)) {
+      throw new Error(`钱包中已有 chainId ${h.chainId} 的网络，网站不能再添加一个`);
+    }
     const existing = networks.find((n) => n.chainId === h.chainId && n.genesisHash === h.genesisHash && n.rpcUrl === url.href);
     if (existing) return actions.switchNetwork({ id: existing.id });
     // Re-use an entry that was never connected (e.g. the default) with the same URL.
     let net = networks.find((n) => n.rpcUrl === url.href && !n.chainId);
     if (!net) { net = { id: crypto.randomUUID() }; networks.push(net); }
     Object.assign(net, { name: name || `Chain ${h.chainId}`, rpcUrl: url.href, ...h });
+    if (fromSite) { await store.set({ networks }); return net; }
     await store.set({ networks, networkId: net.id });
     if (await isUnlocked()) await ensureHD(net);
     return net;
@@ -376,25 +431,15 @@ const actions = {
   },
 
   // sendTransaction({to, value, data?, from?}) -> {hash, signMs, size, from}
+  // Opens the confirmation window (fee, nonce; pre-signed) like a DApp request.
   async sendTransaction({ to, value = "0", data = "0x", from }) {
     await requireUnlocked();
     const network = await getNetwork();
     await verifyNetwork(network);
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to ?? "")) throw new Error("收款地址格式不正确");
     const acc = await findAccount(network, from);
-    const valueHex = "0x" + BigInt(value).toString(16);
-    const [nonce, gasPrice, est] = await Promise.all([
-      rpc("eth_getTransactionCount", [acc.address, "pending"]),
-      rpc("eth_gasPrice"),
-      rpc("eth_estimateGas", [{ from: acc.address, to, value: valueHex, data }]),
-    ]);
-    const gas = BigInt(est) + BigInt(est) / 5n; // 20% headroom, same as sdk/js PQWallet
-    const tx = { chainId: String(network.chainId), nonce, gasPrice, gas: "0x" + gas.toString(16), to, value: valueHex, data };
-    const signed = await core("signTransaction", { account: refOf(acc), from: acc.address, tx });
-    const signMs = lastCoreMs;
     touch();
-    const hash = await rpc("eth_sendRawTransaction", [signed.raw]);
-    if (hash.toLowerCase() !== signed.hash.toLowerCase()) throw new Error("节点返回的交易哈希与本地不一致");
-    return { hash, signMs, size: signed.size, from: acc.address };
+    return dapp.internalSend({ account: acc, to, value: "0x" + BigInt(value).toString(16), data });
   },
 
   async getReceipt({ hash }) { return rpc("eth_getTransactionReceipt", [hash]); },
@@ -408,7 +453,7 @@ const dapp = installDapp({
   store, core, rpc, getNetwork, getNetworks, allAccounts, findAccount, refOf, isUnlocked, verifyNetwork,
   unlock: (password) => actions.unlock({ password }),
   switchNetwork: (id) => actions.switchNetwork({ id }),
-  addNetwork: (name, rpcUrl) => actions.addNetwork({ name, rpcUrl }),
+  addNetwork: (name, rpcUrl, opts = {}) => actions.addNetwork({ name, rpcUrl, ...opts }),
 });
 Object.assign(actions, dapp.confirmActions);
 

@@ -8,6 +8,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - M1 结果与实测数据：[docs/m1.md](docs/m1.md)
 - M2 结果：[docs/m2.md](docs/m2.md)
 - M3 结果（DApp 接口、预签名）：[docs/m3.md](docs/m3.md)
+- M4 结果（Firefox、安全评审、打包）：[docs/m4.md](docs/m4.md)、[安全评审](docs/security-review.md)、[内测安装说明](docs/install.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
 ## 目录
@@ -31,7 +32,8 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 go test ./...
 python3 -I scripts/check_pqhd_vectors.py
 scripts/build.sh      # 生成 extension/wasm/，之后在 chrome://extensions 加载 extension/
-test/e2e.sh           # devnet + 真实 Chrome（钱包、DApp）+ ethers 兼容性；SHOTS=1 另存截图
+scripts/package.sh    # 生成 dist/ 下的 Chrome、Firefox 内测安装包和 SHA256SUMS
+test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、空闲）+ ethers 兼容性；SHOTS=1 另存截图
 ```
 
-状态：M0–M3 已完成（2026-12-06）。
+状态：M0–M4 已完成（2026-12-07）。

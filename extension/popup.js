@@ -228,7 +228,7 @@ $("btn-discover").onclick = () => busy($("btn-discover"), "扫描中（每个账
   status(`共 ${list.length} 个派生账户`);
 });
 
-$("btn-send").onclick = () => busy($("btn-send"), "签名中（SLH-DSA 约 2–5 秒）…", async () => {
+$("btn-send").onclick = () => busy($("btn-send"), "请在弹出的确认窗口中核对手续费后确认…", async () => {
   const to = $("to").value.trim();
   if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error("收款地址格式不正确");
   const r = await call("sendTransaction", { to, value: parseCoin($("amount").value) });
