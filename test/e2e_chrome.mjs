@@ -1,23 +1,26 @@
 // End-to-end test of the extension in real Chrome against a running devnet.
 //
-//   PQ_RPC=http://127.0.0.1:18660 node test/e2e_chrome.mjs
+//   PQ_RPC=http://127.0.0.1:18660 PQ_KEYSTORE=... PQ_KEYSTORE_PASSWORD_FILE=... node test/e2e_chrome.mjs
 //
-// The account at m/5051'/7777'/1'/0' of the "abandon ... about" mnemonic must
-// already be funded (test/e2e.sh does this). Prints PASS/FAIL lines and a
-// METRICS json line; exits non-zero on any failure.
-import { readFileSync } from "node:fs";
+// Preconditions (test/e2e.sh): accounts #0 and #2 of the "abandon ... about"
+// mnemonic are funded; PQ_KEYSTORE is a funded pqwallet keystore.
+// Prints PASS/FAIL lines and a METRICS json line; exits non-zero on failure.
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChrome, openPage } from "./cdp.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RPC = process.env.PQ_RPC ?? "http://127.0.0.1:18660";
+const RPC_ALT = RPC.replace("127.0.0.1", "localhost");
 const MNEMONIC = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const PASSWORD = "correct horse battery staple";
 const RECIPIENT = "0x000000000000000000000000000000000000bEEF";
 const AMOUNT = 10n ** 15n;
 const vectors = JSON.parse(readFileSync(join(ROOT, "pqhd/testdata/pqhd-v1.json"), "utf8"));
-const vec = (name) => vectors.find((v) => v.name === name);
+const vec = (name) => vectors.find((v) => v.name === name).address;
 
 let fails = 0;
 const metrics = {};
@@ -31,6 +34,7 @@ async function rpc(method, params = []) {
   if (r.error) throw new Error(r.error.message);
   return r.result;
 }
+const lc = (a) => a?.toLowerCase();
 
 const chrome = await launchChrome({ headless: process.env.HEADFUL !== "1" });
 try {
@@ -45,72 +49,119 @@ try {
     if (r?.error) throw new Error(r.error);
     return r.ok;
   };
-  const fails_ = async (type, params) => { try { await call(type, params); return false; } catch { return true; } };
+  const refused = async (type, params) => { try { await call(type, params); return false; } catch { return true; } };
+  const storage = () => page.evaluate("chrome.storage.local.get(null)");
 
-  // 1. signing core boots inside the offscreen document's Worker
+  // ---- signing core
   const ping = await call("coreInfo");
   metrics.wasmLoadMs = Math.round(ping.loadMs);
   check("WASM signing core loads in offscreen Worker", ping.loadMs > 0, `${metrics.wasmLoadMs} ms`);
 
-  // 2. create the vault with the production Argon2id parameters (64 MiB)
-  let t0 = Date.now();
-  const created = await call("createVault", { mnemonic: MNEMONIC, password: PASSWORD });
-  metrics.createVaultTotalMs = Date.now() - t0;
+  // ---- restore from mnemonic (production Argon2id parameters)
+  check("short password refused", await refused("createVault", { mnemonic: MNEMONIC, password: "short", restore: true }));
+  check("invalid mnemonic refused", await refused("createVault", { mnemonic: MNEMONIC.replace("about", "abandon"), password: PASSWORD }));
+  const created = await call("createVault", { mnemonic: MNEMONIC, password: PASSWORD, restore: true });
   metrics.unlockMs = created.unlockMs;
-  check("vault created and unlocked", created.unlockMs > 0, `unlock ${created.unlockMs} ms (Argon2id t=3, 64 MiB)`);
-  check("second wallet is refused", await fails_("createVault", { mnemonic: MNEMONIC, password: "x" }));
+  check("wallet restored and unlocked", created.unlockMs > 0, `unlock ${created.unlockMs} ms`);
+  check("second wallet refused", await refused("createVault", { mnemonic: MNEMONIC, password: PASSWORD }));
 
-  // 3. pq_chainInfo handshake
-  const net = await call("setNetwork", { rpcUrl: RPC, name: "devnet" });
-  check("network handshake (pq_chainInfo)", net.chainId === 7777, `chainId ${net.chainId}`);
-
-  // 4. derivation in the browser equals the Go reference vectors
+  // ---- network + account discovery
+  let t0 = Date.now();
+  const net = await call("addNetwork", { rpcUrl: RPC, name: "devnet" });
+  metrics.discoveryMs = Date.now() - t0;
+  check("network handshake", net.chainId === 7777 && /^0x[0-9a-f]{64}$/.test(net.genesisHash), `chainId ${net.chainId}`);
   let st = await call("getState");
-  check("account 0 matches PQHD vector", st.accounts[0]?.address.toLowerCase() === vec("abandon-128s-acct0").address,
-    st.accounts[0]?.address);
-  t0 = Date.now();
-  const acc1 = await call("addAccount");
-  metrics.deriveAccountMs = Date.now() - t0;
-  check("account 1 matches PQHD vector", acc1.address.toLowerCase() === vec("abandon-128s-acct1").address,
-    `${acc1.address}, ${metrics.deriveAccountMs} ms`);
-  check("stored vault holds no plaintext mnemonic", !(await page.evaluate(
-    "chrome.storage.local.get(null).then(s => JSON.stringify(s))")).includes("abandon"));
+  const hd = st.accounts.filter((a) => a.type === "hd");
+  check("discovery finds #0..#2 across unused #1 (gap limit 5)",
+    hd.length === 3 && lc(hd[0].address) === vec("abandon-128s-acct0") && lc(hd[1].address) === vec("abandon-128s-acct1")
+      && lc(hd[2].address) === vec("abandon-128s-acct2"), `${hd.length} accounts, ${metrics.discoveryMs} ms incl. 8 derivations`);
+  check("stored vault holds no plaintext mnemonic", !JSON.stringify(await storage()).includes("abandon"));
 
-  // 5. sign in the Worker, broadcast, wait for inclusion
-  const from = st.accounts[0].address;
+  // ---- transfer from HD account #2
+  const from2 = hd[2].address;
+  await call("selectAccount", { address: from2 });
   const before = BigInt(await rpc("eth_getBalance", [RECIPIENT, "latest"]));
-  const sent = await call("sendTransaction", { to: RECIPIENT, value: AMOUNT.toString(), from });
+  const sent = await call("sendTransaction", { to: RECIPIENT, value: AMOUNT.toString() });
   metrics.signMs = sent.signMs;
   metrics.txSize = sent.size;
-  check("transaction signed and accepted by node", /^0x[0-9a-f]{64}$/.test(sent.hash),
-    `sign ${sent.signMs} ms, ${sent.size} bytes`);
+  check("send from selected account #2", lc(sent.from) === lc(from2), `sign ${sent.signMs} ms, ${sent.size} bytes`);
   let receipt = null;
-  for (let i = 0; i < 30 && !receipt; i++) {
-    await new Promise((r) => setTimeout(r, 1000));
-    receipt = await call("getReceipt", { hash: sent.hash });
-  }
-  check("transaction included with status 1", receipt?.status === "0x1", `block ${receipt && Number(receipt.blockNumber)}`);
+  for (let i = 0; i < 30 && !receipt; i++) { await new Promise((r) => setTimeout(r, 1000)); receipt = await call("getReceipt", { hash: sent.hash }); }
+  check("included with status 1", receipt?.status === "0x1");
   const after = BigInt(await rpc("eth_getBalance", [RECIPIENT, "latest"]));
-  check("recipient balance increased by amount", after - before === AMOUNT, `${after - before}`);
-  const tx = await rpc("eth_getTransactionByHash", [sent.hash]);
-  check("on-chain sender is the derived account", tx?.from?.toLowerCase() === from.toLowerCase());
+  check("recipient balance increased", after - before === AMOUNT);
 
-  // 6. lock: the Worker (and its memory) is destroyed
+  // ---- import a pqwallet keystore and send from it
+  const ks = readFileSync(process.env.PQ_KEYSTORE, "utf8");
+  const ksPass = readFileSync(process.env.PQ_KEYSTORE_PASSWORD_FILE, "utf8").trim();
+  check("import with wrong keystore password refused", await refused("importKeystore", { keystore: ks, keystorePassword: "x", password: PASSWORD }));
+  check("import with wrong wallet password refused", await refused("importKeystore", { keystore: ks, keystorePassword: ksPass, password: "wrong" }));
+  t0 = Date.now();
+  const imp = await call("importKeystore", { keystore: ks, keystorePassword: ksPass, password: PASSWORD });
+  metrics.importMs = Date.now() - t0;
+  check("keystore imported", lc(imp.address) === lc("0x" + JSON.parse(ks).address.replace(/^0x/, "")), `${imp.address}, ${metrics.importMs} ms`);
+  check("duplicate import refused", await refused("importKeystore", { keystore: ks, keystorePassword: ksPass, password: PASSWORD }));
+  const sent2 = await call("sendTransaction", { to: RECIPIENT, value: "1", from: imp.address });
+  receipt = null;
+  for (let i = 0; i < 30 && !receipt; i++) { await new Promise((r) => setTimeout(r, 1000)); receipt = await call("getReceipt", { hash: sent2.hash }); }
+  check("send from imported account", receipt?.status === "0x1" && lc(sent2.from) === lc(imp.address));
+
+  // imported key survives lock/unlock (it lives in the re-encrypted vault)
   await call("lock");
+  await call("unlock", { password: PASSWORD });
   st = await call("getState");
-  check("lock", st.unlocked === false);
-  check("signing refused while locked", await fails_("sendTransaction", { to: RECIPIENT, value: "1", from }));
-  check("wrong password refused", await fails_("unlock", { password: "wrong" }));
+  check("imported account persists across lock/unlock", st.accounts.some((a) => a.type === "imported" && lc(a.address) === lc(imp.address)));
+
+  // ---- export keystore of HD #0; the chain CLI reads it
+  check("export with wrong wallet password refused", await refused("exportKeystore", { address: hd[0].address, password: "wrong", exportPassword: "x" }));
+  const exported = await call("exportKeystore", { address: hd[0].address, password: PASSWORD, exportPassword: "export-pw" });
+  const dir = mkdtempSync(join(tmpdir(), "pqw-export-"));
+  writeFileSync(join(dir, "k.json"), exported);
+  const cliAddr = execFileSync(process.env.PQ_CLI, ["address", "--key", join(dir, "k.json")], { encoding: "utf8" }).trim();
+  check("exported keystore is readable by pqwallet CLI", lc(cliAddr).includes(vec("abandon-128s-acct0").slice(2)), cliAddr);
+
+  // ---- backup
+  check("reveal with wrong password refused", await refused("revealMnemonic", { password: "wrong" }));
+  const rev = await call("revealMnemonic", { password: PASSWORD });
+  check("reveal mnemonic", rev.mnemonic === MNEMONIC && rev.hasPassphrase === false);
+
+  // ---- networks: second entry, switch, genesis check
+  const net2 = await call("addNetwork", { rpcUrl: RPC_ALT, name: "devnet (localhost)" });
+  st = await call("getState");
+  check("second network added and selected", st.networks.length >= 2 && st.network.id === net2.id);
+  await call("switchNetwork", { id: net.id });
+  st = await call("getState");
+  check("switch network", st.network.id === net.id);
+  await page.evaluate(`chrome.storage.local.get("networks").then(({networks}) => {
+    networks.find(n => n.id === ${JSON.stringify(net2.id)}).genesisHash = "0x" + "11".repeat(32);
+    return chrome.storage.local.set({networks});
+  })`);
+  check("switch to a node with a different genesis is refused", await refused("switchNetwork", { id: net2.id }));
+  await call("removeNetwork", { id: net2.id });
+  check("remove network", (await call("getState")).networks.every((n) => n.id !== net2.id));
+
+  // ---- remove imported, lock behaviour
+  await call("removeImported", { address: imp.address, password: PASSWORD });
+  st = await call("getState");
+  check("remove imported account", !st.accounts.some((a) => a.type === "imported"));
+  await call("lock");
+  check("signing refused while locked", await refused("sendTransaction", { to: RECIPIENT, value: "1" }));
+  check("wrong password refused", await refused("unlock", { password: "wrong" }));
   const again = await call("unlock", { password: PASSWORD });
   metrics.unlockAgainMs = again.unlockMs;
-  st = await call("getState");
-  check("unlock again", st.unlocked === true && st.accounts.length === 2, `${again.unlockMs} ms`);
+  check("unlock again keeps 3 discovered accounts", (await call("getState")).accounts.length === 3, `${again.unlockMs} ms`);
 
-  // 7. the popup page renders
+  // ---- popup renders the account list
   const popup = await openPage(chrome, `chrome-extension://${id}/popup.html`);
   await new Promise((r) => setTimeout(r, 1500));
-  const text = await popup.evaluate("document.getElementById('accounts').textContent");
-  check("popup lists accounts", text.includes(from));
+  check("popup lists accounts", (await popup.evaluate("document.getElementById('accounts').textContent")).includes(hd[0].address));
+
+  // ---- delete wallet
+  check("reset with wrong password refused", await refused("resetWallet", { password: "wrong" }));
+  await call("resetWallet", { password: PASSWORD });
+  st = await call("getState");
+  const left = await storage();
+  check("reset removes vault and accounts", !st.hasVault && !left.vault && !left.accounts && !left.imported);
 } catch (e) {
   check("unexpected error", false, e.stack ?? e.message);
 } finally {

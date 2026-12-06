@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/wanchain/pure-pq-chain/core/types"
@@ -88,7 +89,7 @@ func TestSignTransaction(t *testing.T) {
 	a, _ := s.Account(7777, alg, 1)
 	r := &txbuild.Request{ChainID: "7777", Nonce: "0x3", GasPrice: "1000000000", Gas: "21000",
 		To: "0x00000000000000000000000000000000000000aa", Value: "12345"}
-	res, err := s.SignTransaction(alg, 1, a.Address, r)
+	res, err := s.SignTransaction(Ref{Type: TypeHD, Alg: uint8(alg), Index: 1}, a.Address, r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestSignTransaction(t *testing.T) {
 		t.Fatal("fields")
 	}
 	// Wrong from address is refused.
-	if _, err := s.SignTransaction(alg, 0, a.Address, r); err == nil {
+	if _, err := s.SignTransaction(Ref{Type: TypeHD, Alg: uint8(alg), Index: 0}, a.Address, r); err == nil {
 		t.Fatal("signed with mismatched from")
 	}
 
@@ -176,4 +177,104 @@ func mustHex(t *testing.T, s string) []byte {
 		b = append(b, x)
 	}
 	return b
+}
+
+func TestImportExportKeystore(t *testing.T) {
+	v, _ := NewVault(mAbandon, "", "pw", kdf)
+	var s Session
+	if _, _, err := s.ImportKeystore(v, "pw", nil, ""); !errors.Is(err, ErrLocked) {
+		t.Fatalf("import while locked: %v", err)
+	}
+	if err := s.Unlock(v, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	// A keystore made by the chain's own code (same format as `pqwallet new`).
+	ext, _ := pq.GenerateKey(pq.AlgSLHDSASHAKE128f)
+	ks, err := pq.EncryptKey(ext, "kspw", pq.LightKDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.ImportKeystore(v, "pw", ks, "wrong"); err == nil {
+		t.Fatal("wrong keystore password accepted")
+	}
+	if _, _, err := s.ImportKeystore(v, "wrong", ks, "kspw"); !errors.Is(err, vault.ErrDecrypt) {
+		t.Fatalf("wrong wallet password: %v", err)
+	}
+	v2, acc, err := s.ImportKeystore(v, "pw", ks, "kspw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if acc.Address != ext.Address().Hex() || acc.Type != TypeImported {
+		t.Fatalf("imported %+v", acc)
+	}
+	if _, _, err := s.ImportKeystore(v2, "pw", ks, "kspw"); !errors.Is(err, ErrDuplicateAcct) {
+		t.Fatalf("duplicate: %v", err)
+	}
+	// Survives lock/unlock with the new vault and can sign.
+	s.Lock()
+	if err := s.Unlock(v2, "pw"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.ImportedAccounts()
+	if len(list) != 1 || list[0].Address != acc.Address {
+		t.Fatalf("imported list %+v", list)
+	}
+	ref := Ref{Type: TypeImported, Address: acc.Address}
+	r := &txbuild.Request{ChainID: "7777", Nonce: "0", GasPrice: "1", Gas: "21000", To: acc.Address}
+	if res, err := s.SignTransaction(ref, acc.Address, r); err != nil || res.From != acc.Address {
+		t.Fatalf("sign imported: %v", err)
+	}
+	// Export: wallet password re-checked; result opens with the chain's DecryptKey.
+	if _, err := s.ExportKeystore(v2, "wrong", 7777, ref, "out", pq.LightKDF); err == nil {
+		t.Fatal("export with wrong wallet password")
+	}
+	out, err := s.ExportKeystore(v2, "pw", 7777, ref, "out", pq.LightKDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := pq.DecryptKey(out, "out")
+	if err != nil || back.Address() != ext.Address() {
+		t.Fatalf("exported keystore: %v", err)
+	}
+	// An HD account exports too, and matches the PQHD vector.
+	hd, err := s.ExportKeystore(v2, "pw", 7777, Ref{Type: TypeHD, Alg: 1, Index: 0}, "out", pq.LightKDF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := pqhd.MakeVector(pqhd.VectorInput{Mnemonic: mAbandon, ChainID: 7777, Alg: pq.AlgSLHDSASHAKE128s, Account: 0})
+	if a, _ := pq.KeyFileAddress(hd); "0x"+strings.ToLower(a.Hex()[2:]) != want.Address {
+		t.Fatalf("hd export address %s want %s", a.Hex(), want.Address)
+	}
+	// Remove.
+	v3, err := s.RemoveImported(v2, "pw", acc.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SignTransaction(ref, "", r); !errors.Is(err, ErrUnknownAcct) {
+		t.Fatalf("removed key still signs: %v", err)
+	}
+	s.Lock()
+	_ = s.Unlock(v3, "pw")
+	if list, _ := s.ImportedAccounts(); len(list) != 0 {
+		t.Fatal("removed key came back")
+	}
+	if _, err := s.RemoveImported(v3, "pw", acc.Address); !errors.Is(err, ErrUnknownAcct) {
+		t.Fatalf("remove twice: %v", err)
+	}
+	// Re-sealing keeps the KDF cost.
+	p2, _ := vault.Params(v3)
+	if p2 != kdf {
+		t.Fatalf("kdf changed: %+v", p2)
+	}
+}
+
+func TestRevealMnemonic(t *testing.T) {
+	v, _ := NewVault(mAbandon, "TREZOR", "pw", kdf)
+	if _, _, err := RevealMnemonic(v, "nope"); err == nil {
+		t.Fatal("revealed with wrong password")
+	}
+	m, pass, err := RevealMnemonic(v, "pw")
+	if err != nil || m != mAbandon || !pass {
+		t.Fatalf("reveal %q %v %v", m, pass, err)
+	}
 }

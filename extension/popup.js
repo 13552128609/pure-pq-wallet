@@ -1,9 +1,11 @@
-// Popup UI. It talks only to the service worker; it never sees keys.
+// Popup UI. It talks only to the service worker and never holds keys. The
+// mnemonic appears here only while the user creates a wallet or explicitly
+// reveals it for backup.
 const $ = (id) => document.getElementById(id);
 
 async function call(type, params) {
   const r = await chrome.runtime.sendMessage({ target: "background", type, params });
-  if (!r) throw new Error("no response");
+  if (!r) throw new Error("后台无响应");
   if (r.error) throw new Error(r.error);
   return r.ok;
 }
@@ -20,61 +22,240 @@ function show(view) {
   for (const v of ["setup", "locked", "main"]) $("v-" + v).hidden = v !== view;
 }
 
-async function render() {
-  const s = await call("getState");
-  $("net").textContent = s.network.chainId ? `${s.network.name} · chainId ${s.network.chainId}` : "未连接网络";
-  if (!s.hasVault) return show("setup");
-  if (!s.unlocked) return show("locked");
-  show("main");
-  $("rpc").value = s.network.rpcUrl;
-  const box = $("accounts");
-  box.replaceChildren();
-  for (const [i, a] of s.accounts.entries()) {
-    const div = document.createElement("div");
-    div.className = "acct" + (i === s.selected ? " sel" : "");
-    div.textContent = `#${a.index} ${a.address} · ${a.algName}`;
-    div.title = a.path;
-    div.onclick = async () => { await call("selectAccount", { index: i }); render(); };
-    const bal = document.createElement("div");
-    bal.className = "muted";
-    call("getBalance", { address: a.address }).then((b) => { bal.textContent = `余额 ${b} wei`; }, () => {});
-    div.append(bal);
-    box.append(div);
-  }
+// PQC has 18 decimals.
+function parseCoin(s) {
+  const m = /^\s*(\d+)(?:\.(\d{0,18}))?\s*$/.exec(s);
+  if (!m) throw new Error("金额格式不正确");
+  return (BigInt(m[1]) * 10n ** 18n + BigInt((m[2] ?? "").padEnd(18, "0") || "0")).toString();
+}
+function formatCoin(wei) {
+  const w = BigInt(wei);
+  const whole = w / 10n ** 18n;
+  const frac = (w % 10n ** 18n).toString().padStart(18, "0").replace(/0+$/, "");
+  return frac ? `${whole}.${frac.slice(0, 6)}` : `${whole}`;
+}
+function short(a) { return a.slice(0, 8) + "…" + a.slice(-6); }
+
+function setTab(group, name) {
+  for (const b of document.querySelectorAll(`[data-${group}]`)) b.classList.toggle("on", b.dataset[group] === name);
 }
 
-$("btn-new").onclick = () => busy($("btn-new"), "生成中…", async () => {
-  $("mnemonic").value = await call("generateMnemonic", { words: 24 });
+// ------------------------------------------------------------------ setup --
+
+let mode = "new";
+let newWords = [];
+let confirmIndex = 0;
+
+for (const b of document.querySelectorAll("[data-mode]")) {
+  b.onclick = () => {
+    mode = b.dataset.mode;
+    setTab("mode", mode);
+    $("setup-new").hidden = mode !== "new";
+    $("setup-restore").hidden = mode !== "restore";
+    $("btn-create").textContent = mode === "new" ? "创建钱包" : "恢复钱包";
+  };
+}
+
+function renderWords(ol, words) {
+  ol.replaceChildren(...words.map((w) => Object.assign(document.createElement("li"), { textContent: w })));
+}
+
+$("btn-gen").onclick = () => busy($("btn-gen"), "生成中…", async () => {
+  newWords = (await call("generateMnemonic", { words: 24 })).split(" ");
+  renderWords($("words"), newWords);
+  confirmIndex = 1 + Math.floor(Math.random() * newWords.length);
+  $("confirm-n").textContent = confirmIndex;
+  $("confirm-label").hidden = false;
   status("");
 });
 
-$("btn-create").onclick = () => busy($("btn-create"), "正在加密钱包（Argon2id）…", async () => {
-  const r = await call("createVault", { mnemonic: $("mnemonic").value, passphrase: $("passphrase").value, password: $("password").value });
-  $("mnemonic").value = ""; $("passphrase").value = ""; $("password").value = "";
-  status(`已创建，解锁耗时 ${r.unlockMs} ms`);
+$("btn-create").onclick = () => busy($("btn-create"), "正在加密钱包（Argon2id 64 MiB）…", async () => {
+  if ($("password").value !== $("password2").value) throw new Error("两次输入的密码不一致");
+  let mnemonic;
+  if (mode === "new") {
+    if (!newWords.length) throw new Error("请先生成助记词");
+    if ($("confirm-word").value.trim().toLowerCase() !== newWords[confirmIndex - 1]) {
+      throw new Error(`第 ${confirmIndex} 个词不对，请核对抄写的助记词`);
+    }
+    mnemonic = newWords.join(" ");
+  } else {
+    mnemonic = $("restore-mnemonic").value;
+  }
+  const r = await call("createVault", {
+    mnemonic, passphrase: $("passphrase").value, password: $("password").value, restore: mode === "restore",
+  });
+  for (const id of ["password", "password2", "passphrase", "restore-mnemonic", "confirm-word"]) $(id).value = "";
+  newWords = [];
+  $("words").replaceChildren();
+  status(`钱包已创建（解锁 ${r.unlockMs} ms）` + (r.discovered != null ? `，发现 ${r.discovered} 个账户` : ""));
   await render();
 });
+
+// ----------------------------------------------------------------- locked --
 
 $("btn-unlock").onclick = () => busy($("btn-unlock"), "解锁中…", async () => {
   const r = await call("unlock", { password: $("unlock-password").value });
   $("unlock-password").value = "";
-  status(`已解锁（${r.unlockMs} ms）`);
+  status(`已解锁（${r.unlockMs} ms）` + (r.discovered != null ? `，发现 ${r.discovered} 个账户` : ""));
   await render();
 });
+$("unlock-password").onkeydown = (e) => { if (e.key === "Enter") $("btn-unlock").click(); };
 
-$("btn-net").onclick = () => busy($("btn-net"), "连接中…", async () => {
-  const n = await call("setNetwork", { rpcUrl: $("rpc").value.trim() });
-  status(`已连接 chainId ${n.chainId}`);
+// ------------------------------------------------------------------- main --
+
+for (const b of document.querySelectorAll("[data-tab]")) {
+  b.onclick = () => {
+    setTab("tab", b.dataset.tab);
+    for (const t of ["accounts", "send", "network", "settings"]) $("t-" + t).hidden = t !== b.dataset.tab;
+  };
+}
+
+let state = null;
+
+async function render() {
+  state = await call("getState");
+  const sel = $("net-select");
+  sel.hidden = !state.hasVault;
+  sel.replaceChildren(...state.networks.map((n) => Object.assign(document.createElement("option"), {
+    value: n.id, textContent: n.chainId ? `${n.name} · ${n.chainId}` : `${n.name}（未连接）`, selected: n.id === state.network.id,
+  })));
+  if (!state.hasVault) return show("setup");
+  if (!state.unlocked) return show("locked");
+  show("main");
+  renderAccounts();
+  renderNetworks();
+  const cur = state.accounts.find((a) => a.address === state.selected);
+  $("send-from").textContent = cur ? short(cur.address) : "（请先连接网络）";
+}
+
+function renderAccounts() {
+  const box = $("accounts");
+  if (!state.network.chainId) {
+    box.textContent = "尚未连接网络：请在“网络”页添加 RPC 地址。";
+    return;
+  }
+  box.replaceChildren(...state.accounts.map((a) => {
+    const row = document.createElement("div");
+    row.className = "row acct";
+    row.title = a.path ?? "导入的 keystore 账户";
+    const main = document.createElement("div");
+    main.className = "grow";
+    main.textContent = (a.address === state.selected ? "● " : "○ ") + a.address;
+    const bal = document.createElement("div");
+    bal.className = "muted";
+    call("getBalance", { address: a.address }).then((b) => { bal.textContent = `${formatCoin(b)} PQC`; }, () => {});
+    main.append(bal);
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = a.type === "imported" ? "导入" : `#${a.index}`;
+    row.append(main, tag);
+    if (a.type === "imported") {
+      const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
+      del.onclick = (e) => {
+        e.stopPropagation();
+        const password = prompt("移除导入账户需要钱包密码。移除后只能用原 keystore 再导入。");
+        if (password) busy(del, "移除中…", async () => { await call("removeImported", { address: a.address, password }); await render(); status("已移除"); });
+      };
+      row.append(del);
+    }
+    row.onclick = async () => { await call("selectAccount", { address: a.address }); await render(); };
+    return row;
+  }));
+}
+
+function renderNetworks() {
+  $("networks").replaceChildren(...state.networks.map((n) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const main = document.createElement("div");
+    main.className = "grow";
+    main.textContent = `${n.id === state.network.id ? "● " : "○ "}${n.name}`;
+    const sub = document.createElement("div");
+    sub.className = "muted";
+    sub.textContent = n.chainId ? `chainId ${n.chainId} · ${n.rpcUrl}` : `${n.rpcUrl}（未连接）`;
+    main.append(sub);
+    row.append(main);
+    if (state.networks.length > 1) {
+      const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "删除" });
+      del.onclick = () => busy(del, "", async () => { await call("removeNetwork", { id: n.id }); await render(); });
+      row.append(del);
+    }
+    return row;
+  }));
+}
+
+$("net-select").onchange = () => busy($("net-select"), "切换网络并核对创世区块…", async () => {
+  await call("switchNetwork", { id: $("net-select").value });
+  await render();
+  status("");
+});
+
+$("btn-net-add").onclick = () => busy($("btn-net-add"), "连接中…", async () => {
+  const rpcUrl = $("net-rpc").value.trim();
+  const origin = new URL(rpcUrl).origin;
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+    // Remote nodes need a host permission; Chrome only grants it from a user gesture.
+    const ok = await chrome.permissions.request({ origins: [origin + "/*"] });
+    if (!ok) throw new Error("未授予访问该节点的权限");
+  }
+  const n = await call("addNetwork", { name: $("net-name").value.trim(), rpcUrl });
+  $("net-name").value = ""; $("net-rpc").value = "";
+  status(`已连接 ${n.name}（chainId ${n.chainId}）`);
   await render();
 });
 
 $("btn-add").onclick = () => busy($("btn-add"), "派生账户中…", async () => { await call("addAccount"); await render(); status(""); });
+$("btn-discover").onclick = () => busy($("btn-discover"), "扫描中（每个账户约 0.7 秒）…", async () => {
+  const list = await call("rediscover");
+  await render();
+  status(`共 ${list.length} 个派生账户`);
+});
 
-$("btn-send").onclick = () => busy($("btn-send"), "签名中（SLH-DSA 约 2–4 秒）…", async () => {
-  const r = await call("sendTransaction", { to: $("to").value.trim(), value: $("value").value.trim() });
+$("btn-send").onclick = () => busy($("btn-send"), "签名中（SLH-DSA 约 2–5 秒）…", async () => {
+  const to = $("to").value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error("收款地址格式不正确");
+  const r = await call("sendTransaction", { to, value: parseCoin($("amount").value) });
   status(`已发送 ${r.hash}\n签名 ${r.signMs} ms，交易 ${r.size} 字节`);
 });
 
+$("btn-reveal").onclick = () => busy($("btn-reveal"), "验证密码…", async () => {
+  const r = await call("revealMnemonic", { password: $("reveal-password").value });
+  $("reveal-password").value = "";
+  renderWords($("reveal-words"), r.mnemonic.split(" "));
+  status(r.hasPassphrase ? "此钱包还设置了 BIP39 口令，恢复时同样需要。" : "");
+  setTimeout(() => $("reveal-words").replaceChildren(), 60_000);
+});
+
+$("btn-import").onclick = () => busy($("btn-import"), "导入中…", async () => {
+  const file = $("ks-file").files[0];
+  if (!file) throw new Error("请选择 keystore 文件");
+  const acc = await call("importKeystore", {
+    keystore: await file.text(), keystorePassword: $("ks-password").value, password: $("ks-wallet-password").value,
+  });
+  $("ks-password").value = ""; $("ks-wallet-password").value = ""; $("ks-file").value = "";
+  status(`已导入 ${acc.address}`);
+  await render();
+});
+
+$("btn-export").onclick = () => busy($("btn-export"), "导出中（Argon2id）…", async () => {
+  const ks = await call("exportKeystore", {
+    address: state.selected, password: $("ex-wallet-password").value, exportPassword: $("ex-password").value,
+  });
+  $("ex-wallet-password").value = ""; $("ex-password").value = "";
+  const url = URL.createObjectURL(new Blob([ks], { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `pqwallet-${state.selected}.json` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  status("已生成 keystore 文件");
+});
+
 $("btn-lock").onclick = () => busy($("btn-lock"), "", async () => { await call("lock"); await render(); });
+
+$("btn-reset").onclick = () => busy($("btn-reset"), "删除中…", async () => {
+  await call("resetWallet", { password: $("reset-password").value });
+  $("reset-password").value = "";
+  await render();
+  status("钱包已从本浏览器删除");
+});
 
 render().catch((e) => status("错误：" + e.message));

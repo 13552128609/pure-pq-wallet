@@ -1,0 +1,71 @@
+[22:14:36] reuse /home/jacob/wanchain/pure-pq-wallet/test/.work/bin/pqnode, pqwallet (REBUILD_CHAIN=1 to rebuild)
+[22:14:36] build extension/wasm/wallet.wasm
+[22:14:36] wallet.wasm 7.8M
+[22:14:38] devnet up at http://127.0.0.1:18660
+[22:14:38] fund abandon-128s-acct0 0xf9d14f49018dfbe3e07545e2babedcc37bbc1f38
+tx:   0xa5e156209f53e9797945383b162d282a0c01c195128928102b686bcd938e1b37
+from: 0xf239C0d83E0639625Bb8d407BD61c771032207C8
+sig:  SLH-DSA-SHAKE-128s, 7856 bytes, signed+sent in 2.049s
+mined in block 0x3, status 0x1
+[22:14:42] fund abandon-128s-acct2 0x1619ece38665ef8ee39e879fcddcebe65071b3c0
+tx:   0x42324c948dd29b59decaac6c6c04447b444acc2e3f52656e64c2e54730f7a487
+from: 0xf239C0d83E0639625Bb8d407BD61c771032207C8
+sig:  SLH-DSA-SHAKE-128s, 7856 bytes, signed+sent in 1.833s
+mined in block 0x5, status 0x1
+[22:14:46] == Chrome extension end-to-end ==
+browser: Chrome/157.0.8103.38
+PASS: extension loads (jeoikjddgeocglmdnkljhnanhclfgkja)
+PASS: WASM signing core loads in offscreen Worker (189 ms)
+PASS: short password refused
+PASS: invalid mnemonic refused
+PASS: wallet restored and unlocked (unlock 799 ms)
+PASS: second wallet refused
+PASS: network handshake (chainId 7777)
+PASS: discovery finds #0..#2 across unused #1 (gap limit 5) (3 accounts, 4775 ms incl. 8 derivations)
+PASS: stored vault holds no plaintext mnemonic
+PASS: send from selected account #2 (sign 4076 ms, 7938 bytes)
+PASS: included with status 1
+PASS: recipient balance increased
+PASS: import with wrong keystore password refused
+PASS: import with wrong wallet password refused
+PASS: keystore imported (0xf239C0d83E0639625Bb8d407BD61c771032207C8, 2179 ms)
+PASS: duplicate import refused
+PASS: send from imported account
+PASS: imported account persists across lock/unlock
+PASS: export with wrong wallet password refused
+PASS: exported keystore is readable by pqwallet CLI (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: reveal with wrong password refused
+PASS: reveal mnemonic
+PASS: second network added and selected
+PASS: switch network
+PASS: switch to a node with a different genesis is refused
+PASS: remove network
+PASS: remove imported account
+PASS: signing refused while locked
+PASS: wrong password refused
+PASS: unlock again keeps 3 discovered accounts (681 ms)
+PASS: popup lists accounts
+PASS: reset with wrong password refused
+PASS: reset removes vault and accounts
+METRICS {"browser":"Chrome/157.0.8103.38","wasmLoadMs":189,"unlockMs":799,"discoveryMs":4775,"signMs":4076,"txSize":7938,"importMs":2179,"unlockAgainMs":681}
+[22:15:24] == ethers v6 BrowserProvider compatibility ==
+PASS [raw]: getNetwork (chainId 7777)
+PASS [raw]: getSigner (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS [raw]: getBalance (1000000000000000000000 wei)
+GAP  [raw]: signer.sendTransaction (returns TransactionResponse) -> missing r
+PASS [raw]: eth_sendTransaction via provider.send (0xe9f3d2a2475e8af137f39f875cbf0af62ede9a3c17c536ed2e998e306f301d3e)
+PASS [raw]: waitForTransaction (receipt) (block 45, gasUsed 24000)
+GAP  [raw]: getTransaction (parse tx without v/r/s) -> missing r
+GAP  [raw]: getBlock with prefetched transactions -> invalid value for value.difficulty (invalid BigNumberish value (argument="value", value=null, code=INVALID_ARGUMENT, version=6.17.0))
+PASS [raw]: signMessage is refused with 4200 (refused)
+PASS [normalized]: getNetwork (chainId 7777)
+PASS [normalized]: getSigner (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS [normalized]: getBalance (999997952000000000000 wei)
+PASS [normalized]: signer.sendTransaction (returns TransactionResponse) (0x91faf4e477011bfeddfbdda1cd14a48aa511f595199ee8a7c7fc88b3f0e8b178)
+PASS [normalized]: waitForTransaction (receipt) (block 49, gasUsed 24000)
+PASS [normalized]: getTransaction (parse tx without v/r/s) (from 0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38, value 1000000000000000)
+PASS [normalized]: getBlock with prefetched transactions (1 tx)
+PASS [normalized]: signMessage is refused with 4200 (refused)
+ETHERS_COMPAT {"raw":{"getNetwork":"ok","getSigner":"ok","getBalance":"ok","signer.sendTransaction (returns TransactionResponse)":"missing r","eth_sendTransaction via provider.send":"ok","waitForTransaction (receipt)":"ok","getTransaction (parse tx without v/r/s)":"missing r","getBlock with prefetched transactions":"invalid value for value.difficulty (invalid BigNumberish value (argument=\"value\", value=null, code=INVALID_ARGUMENT, version=6.17.0))","signMessage is refused with 4200":"ok"},"normalized":{"getNetwork":"ok","getSigner":"ok","getBalance":"ok","signer.sendTransaction (returns TransactionResponse)":"ok","waitForTransaction (receipt)":"ok","getTransaction (parse tx without v/r/s)":"ok","getBlock with prefetched transactions":"ok","signMessage is refused with 4200":"ok"}}
+[22:16:17] RESULT: M1 e2e PASSED
+exit 0

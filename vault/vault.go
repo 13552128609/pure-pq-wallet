@@ -35,10 +35,24 @@ type Secrets struct {
 	Entropy []byte `json:"entropy"`
 	// Passphrase is the optional BIP39 passphrase ("25th word").
 	Passphrase string `json:"passphrase,omitempty"`
+	// Imported holds keys imported from pqwallet keystores; they are not
+	// derived from the mnemonic, so the mnemonic alone cannot restore them.
+	Imported []ImportedKey `json:"imported,omitempty"`
 }
 
-// Wipe zeroes the entropy. Go strings cannot be wiped.
-func (s *Secrets) Wipe() { clear(s.Entropy) }
+// ImportedKey is a raw FIPS 205 private key (pq.PrivateKey.Bytes).
+type ImportedKey struct {
+	Alg uint8  `json:"alg"`
+	Key []byte `json:"key"`
+}
+
+// Wipe zeroes the entropy and imported keys. Go strings cannot be wiped.
+func (s *Secrets) Wipe() {
+	clear(s.Entropy)
+	for _, k := range s.Imported {
+		clear(k.Key)
+	}
+}
 
 // Mnemonic returns the BIP39 mnemonic of the stored entropy.
 func (s *Secrets) Mnemonic() (string, error) { return bip39.NewMnemonic(s.Entropy) }
@@ -104,6 +118,16 @@ func Encrypt(s *Secrets, password string, p pq.KDFParams) ([]byte, error) {
 	f.Cipher.Nonce = hex.EncodeToString(nonce)
 	f.Cipher.Ciphertext = hex.EncodeToString(aead.Seal(nil, nonce, pt, []byte(aad)))
 	return json.Marshal(&f)
+}
+
+// Params returns the Argon2id parameters a vault was sealed with, so it can be
+// re-sealed with the same cost after a change.
+func Params(data []byte) (pq.KDFParams, error) {
+	var f File
+	if err := json.Unmarshal(data, &f); err != nil || f.Version != Version {
+		return pq.KDFParams{}, ErrUnsupported
+	}
+	return pq.KDFParams{Time: f.KDF.Time, MemoryKiB: f.KDF.Memory, Threads: f.KDF.Threads}, nil
 }
 
 // Decrypt opens a vault document.

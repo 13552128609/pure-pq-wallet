@@ -6,6 +6,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - PQHD v1 派生规范：[docs/pqhd-v1.md](docs/pqhd-v1.md)
 - 组件之间的关系：[docs/组件之间的关系.md](docs/组件之间的关系.md)
 - M1 结果与实测数据：[docs/m1.md](docs/m1.md)
+- M2 结果：[docs/m2.md](docs/m2.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
 ## 目录
@@ -29,4 +30,4 @@ scripts/build.sh      # 生成 extension/wasm/，之后在 chrome://extensions �
 test/e2e.sh           # devnet + 真实 Chrome + ethers 兼容性（需要 google-chrome、Node 20+）
 ```
 
-状态：M0、M1 已完成（2026-12-06）。
+状态：M0–M2 已完成（2026-12-06）。

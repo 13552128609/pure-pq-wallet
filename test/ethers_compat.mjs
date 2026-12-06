@@ -63,7 +63,7 @@ const makeProvider = (normalize) => ({
           const est = BigInt(await rpc("eth_estimateGas", [{ from: acct.address, to: t.to, value, data }]));
           gas = "0x" + (est + est / 5n).toString(16);
         }
-        const signed = core("signTransaction", { alg: acct.alg, index: acct.index, from: acct.address,
+        const signed = core("signTransaction", { account: { type: "hd", alg: acct.alg, index: acct.index }, from: acct.address,
           tx: { chainId: String(chainId), nonce, gasPrice, gas, to: t.to, value, data } });
         return rpc("eth_sendRawTransaction", [signed.raw]);
       }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# M1 end-to-end: build the chain node and the wallet WASM, start a one-validator
+# End-to-end: build the chain node and the wallet WASM, start a one-validator
 # devnet, fund the PQHD test account, then
 #   1. drive the extension in real Chrome (test/e2e_chrome.mjs)
 #   2. run the ethers v6 BrowserProvider compatibility test (test/ethers_compat.mjs)
@@ -40,16 +40,20 @@ for _ in $(seq 30); do
 done
 say "devnet up at $RPC"
 
-# PQHD test account m/5051'/7777'/1'/0' of "abandon ... about" (pqhd/testdata/pqhd-v1.json)
-ACCT=$(python3 -c "import json;print([v for v in json.load(open('$ROOT/pqhd/testdata/pqhd-v1.json')) if v['name']=='abandon-128s-acct0'][0]['address'])")
-say "fund $ACCT"
-PQ_PASSWORD=$(cat "$D/password.txt") "$WORK/bin/pqwallet" transfer --rpc "$RPC" --key "$(ls "$D"/keystore/UTC*)" \
-  --to "$ACCT" --value 1000 --wait
+# PQHD test accounts of "abandon ... about" (pqhd/testdata/pqhd-v1.json): fund #0 and #2 so that
+# restoring the wallet must discover #0..#2 across the unused #1.
+KS=$(ls "$D"/keystore/UTC*)
+for name in abandon-128s-acct0 abandon-128s-acct2; do
+  ACCT=$(python3 -c "import json;print([v for v in json.load(open('$ROOT/pqhd/testdata/pqhd-v1.json')) if v['name']=='$name'][0]['address'])")
+  say "fund $name $ACCT"
+  PQ_PASSWORD=$(cat "$D/password.txt") "$WORK/bin/pqwallet" transfer --rpc "$RPC" --key "$KS" --to "$ACCT" --value 1000 --wait
+done
+export PQ_KEYSTORE=$KS PQ_KEYSTORE_PASSWORD_FILE=$D/password.txt PQ_CLI=$WORK/bin/pqwallet
 
 rc=0
 say "== Chrome extension end-to-end =="
 PQ_RPC=$RPC node "$ROOT/test/e2e_chrome.mjs" || rc=1
 say "== ethers v6 BrowserProvider compatibility =="
 PQ_RPC=$RPC node "$ROOT/test/ethers_compat.mjs" || rc=1
-[ $rc -eq 0 ] && say "RESULT: M1 e2e PASSED" || say "RESULT: M1 e2e FAILED"
+[ $rc -eq 0 ] && say "RESULT: e2e PASSED" || say "RESULT: e2e FAILED"
 exit $rc

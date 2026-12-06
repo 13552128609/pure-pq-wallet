@@ -38,6 +38,11 @@ func main() {
 		"status":              wrap(status),
 		"deriveAccounts":      wrap(deriveAccounts),
 		"signTransaction":     wrap(signTransaction),
+		"importKeystore":      wrap(importKeystore),
+		"removeImported":      wrap(removeImported),
+		"exportKeystore":      wrap(exportKeystore),
+		"revealMnemonic":      wrap(revealMnemonic),
+		"importedAccounts":    wrap(importedAccounts),
 		"signingHash":         wrap(signingHash),
 		"assembleTransaction": wrap(assembleTransaction),
 	}
@@ -208,23 +213,82 @@ func deriveAccounts(in json.RawMessage) (any, error) {
 	return out, nil
 }
 
-// signTransaction({alg, index, from, tx: Request}) -> Result
+// signTransaction({account: Ref, from, tx: Request}) -> Result
 func signTransaction(in json.RawMessage) (any, error) {
 	a, err := parse[struct {
-		Alg   uint8
-		Index uint32
-		From  string
-		Tx    txbuild.Request
+		Account session.Ref
+		From    string
+		Tx      txbuild.Request
 	}](in)
 	if err != nil {
 		return nil, err
 	}
-	alg, err := algOf(a.Alg)
+	return sess.SignTransaction(a.Account, a.From, &a.Tx)
+}
+
+// importKeystore({vault, password, keystore, keystorePassword}) -> {vault, account}
+func importKeystore(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Vault, Password, Keystore, KeystorePassword string }](in)
 	if err != nil {
 		return nil, err
 	}
-	return sess.SignTransaction(alg, a.Index, a.From, &a.Tx)
+	v, acc, err := sess.ImportKeystore([]byte(a.Vault), a.Password, []byte(a.Keystore), a.KeystorePassword)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"vault": string(v), "account": acc}, nil
 }
+
+// removeImported({vault, password, address}) -> {vault}
+func removeImported(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Vault, Password, Address string }](in)
+	if err != nil {
+		return nil, err
+	}
+	v, err := sess.RemoveImported([]byte(a.Vault), a.Password, a.Address)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"vault": string(v)}, nil
+}
+
+// exportKeystore({vault, password, chainId, account: Ref, exportPassword, kdf}) -> keystore JSON
+func exportKeystore(in json.RawMessage) (any, error) {
+	a, err := parse[struct {
+		Vault, Password string
+		ChainID         uint64 `json:"chainId"`
+		Account         session.Ref
+		ExportPassword  string
+		KDF             string
+	}](in)
+	if err != nil {
+		return nil, err
+	}
+	p, err := kdf(a.KDF)
+	if err != nil {
+		return nil, err
+	}
+	ks, err := sess.ExportKeystore([]byte(a.Vault), a.Password, a.ChainID, a.Account, a.ExportPassword, p)
+	if err != nil {
+		return nil, err
+	}
+	return string(ks), nil
+}
+
+// revealMnemonic({vault, password}) -> {mnemonic, hasPassphrase}
+func revealMnemonic(in json.RawMessage) (any, error) {
+	a, err := parse[struct{ Vault, Password string }](in)
+	if err != nil {
+		return nil, err
+	}
+	m, hasPass, err := session.RevealMnemonic([]byte(a.Vault), a.Password)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"mnemonic": m, "hasPassphrase": hasPass}, nil
+}
+
+func importedAccounts(json.RawMessage) (any, error) { return sess.ImportedAccounts() }
 
 type extIn struct {
 	Alg       uint8
