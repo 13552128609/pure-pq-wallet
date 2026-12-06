@@ -4,6 +4,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 
 - 设计方案：[docs/design.md](docs/design.md)（在线版含架构图和里程碑图：https://claude.ai/artifact/8REYroomYEFWEB4nKKAqcT）
 - PQHD v1 派生规范：[docs/pqhd-v1.md](docs/pqhd-v1.md)
+- 组件之间的关系：[docs/组件之间的关系.md](docs/组件之间的关系.md)
 - M1 结果与实测数据：[docs/m1.md](docs/m1.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
