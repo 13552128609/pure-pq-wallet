@@ -1,0 +1,275 @@
+[
+  {
+    "name": "abandon-128s-acct0",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/7777'/1'/0'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "c460fb9a5d918c4cd09eab527ef0f2dc05dff70c8658effe3b1a2171be699426e6f3a8f19987425dc51b64fa57873def53d9d87a7045e7b34698adf0085a6c5c",
+      "9d15ecc7ba5ac9ec89a05963ce7efe39ba0d93e48d1b3ad2a7d11bcc12f8f34913aeabfe451d96be91f4a24a558e0849638860e3e81974797d7a39fe59af5d79",
+      "edb4a8f49bef32d1692a8c2f3a0672ddc107bff55e8876818645726e462846370fc61cab4c1057b6c4b1b21cafe6c98005cf28bf4eb97eccfac215bf2e8331dc"
+    ],
+    "leaf": "9d59c3222871987ad22279325a5fc9a79af5f120674fbaeb883aeb975271f832",
+    "keygenSeed": "e59a15891f6dc4b63ca26507887ae177a8b1c08b95c6eec39d6016be17cb4b2f12441a3e1231c2aaab7dce57c1df03a0",
+    "publicKey": "12441a3e1231c2aaab7dce57c1df03a0e0351c78ad198f1751964de096a65a09",
+    "address": "0xf9d14f49018dfbe3e07545e2babedcc37bbc1f38"
+  },
+  {
+    "name": "abandon-128s-acct1",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 1,
+    "path": "m/5051'/7777'/1'/1'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "c460fb9a5d918c4cd09eab527ef0f2dc05dff70c8658effe3b1a2171be699426e6f3a8f19987425dc51b64fa57873def53d9d87a7045e7b34698adf0085a6c5c",
+      "9d15ecc7ba5ac9ec89a05963ce7efe39ba0d93e48d1b3ad2a7d11bcc12f8f34913aeabfe451d96be91f4a24a558e0849638860e3e81974797d7a39fe59af5d79",
+      "38240f8e1050d021e6f7bffbb7b969450f9ffdf31b4df928a0a8885390faec8ba2cbcce20c24b88161c7f8f56d9fa64c25982740e0670c94a8d2f376b1ff9f27"
+    ],
+    "leaf": "88b6083b003fdd761cca1260c047a3736a1a55e224240b8e22718568e4860411",
+    "keygenSeed": "26077272c11bcdc658a0ebc07b56b0210cbe4a86fae558fba0b4aeed4b1e6a4ba4b679566d73b9c394db943a8ef756c5",
+    "publicKey": "a4b679566d73b9c394db943a8ef756c5b78979189681facfb046a7e350e0572b",
+    "address": "0x97b9bf6d35f1d9d26a9c722dbcd585b984ed6956"
+  },
+  {
+    "name": "abandon-128s-acct2",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 2,
+    "path": "m/5051'/7777'/1'/2'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "c460fb9a5d918c4cd09eab527ef0f2dc05dff70c8658effe3b1a2171be699426e6f3a8f19987425dc51b64fa57873def53d9d87a7045e7b34698adf0085a6c5c",
+      "9d15ecc7ba5ac9ec89a05963ce7efe39ba0d93e48d1b3ad2a7d11bcc12f8f34913aeabfe451d96be91f4a24a558e0849638860e3e81974797d7a39fe59af5d79",
+      "4f8ddb1c88747c8480d75d9e6c10c0d287d3da41e0a79f68025309d3d148da53fc123a98422236b2eb690a6ac6db809fbed72b2d19f51a1ca09b897f17ff67b9"
+    ],
+    "leaf": "50125e61623a64c32dd460f1e11b5cdd3ff7f89992b9ccbc5d3420dc8526c60b",
+    "keygenSeed": "5d6765f6c03fe198286bff924312fb1a084b15ca39711db84b96876d8ed19456757796e5dc946d3584510f9206572df5",
+    "publicKey": "757796e5dc946d3584510f9206572df526433d1bacfeefa2ede12c9ddc631cd1",
+    "address": "0x1619ece38665ef8ee39e879fcddcebe65071b3c0"
+  },
+  {
+    "name": "abandon-128s-acct-max",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 2147483647,
+    "path": "m/5051'/7777'/1'/2147483647'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "c460fb9a5d918c4cd09eab527ef0f2dc05dff70c8658effe3b1a2171be699426e6f3a8f19987425dc51b64fa57873def53d9d87a7045e7b34698adf0085a6c5c",
+      "9d15ecc7ba5ac9ec89a05963ce7efe39ba0d93e48d1b3ad2a7d11bcc12f8f34913aeabfe451d96be91f4a24a558e0849638860e3e81974797d7a39fe59af5d79",
+      "94e173bdb4bc6182f7579999c554f4512081aaa48f54cf2fe0651e871744c37f7e517efd4d4623e79d2a5c504f3a761ed2a77fea806c9d9e1d8f5742b5209660"
+    ],
+    "leaf": "7b578317030d760e16a35919c6eca7e0a81cbf5158b7802930dc97a20be7c4cf",
+    "keygenSeed": "2c93b0d29d9f607d9fc1c9cb60b11da688258eaa1a62af66124deaf691015b3123cf73c38eebc19967d445320bb7539f",
+    "publicKey": "23cf73c38eebc19967d445320bb7539f48da02c5614234d72e0ac97b8ae78a0c",
+    "address": "0x8b505676bfc0098cc4873707a5e09a5915b89e8b"
+  },
+  {
+    "name": "abandon-128f-acct0",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 2,
+    "account": 0,
+    "path": "m/5051'/7777'/2'/0'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "c460fb9a5d918c4cd09eab527ef0f2dc05dff70c8658effe3b1a2171be699426e6f3a8f19987425dc51b64fa57873def53d9d87a7045e7b34698adf0085a6c5c",
+      "3367135f97154f2090758dfb8a6b231d104cfab114e9edb19110649bdf460a4948dbb3040146db12e2d02a67f0959d078f3236e9e9823d7a74dbb79cc0d37692",
+      "2d2ee8b04761fecb67535d3f1fd14b9055e6c7e68a77eef4ae0a4f83b2c510ba17a8f4c58970424813cb1b65b6233be5e90aa708e3b25d6c1cc089af91d26c81"
+    ],
+    "leaf": "492b946b76890bdd7c4286cd60e22c60db623be1f20f79c84ed1b284b08b8b8d",
+    "keygenSeed": "b8818d7a3d0ce438b4f8f8063bb0f39d749f68aa99b6e75890d9363f957bbe33a7574d46158dd2a44a14505fd1a62145",
+    "publicKey": "a7574d46158dd2a44a14505fd1a6214544decc4e43d36f04df9788d43d87e44b",
+    "address": "0x58da35dccd821326c049f1491ac45cc13a758d6f"
+  },
+  {
+    "name": "abandon-128s-chain1",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 1,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/1'/1'/0'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "7d0b107ff0f9d4e07f133170af075077d4eb407bcc78f742d666d1a8cb149479a537ebd5d9b09893cfbacf771076b23d88a5c47490823b3d13f21b3c6e459009",
+      "9cc30b7f949ae1779bf2d70ce97587e74d652c5139a213279ce6ced3ff646ecc0d18a391fec34a8da16efc921364a571145a40c29b3accd83089f16dc49b8bf6",
+      "aa67ad8f2346aa9cc04a85c73518ae27928120400d4d3a2bc5905d3b67b77fd3e0029042254d71797988ab60b4ee13ac590bf0fc375d9b8d02e0b7c4f6e31700"
+    ],
+    "leaf": "18192c90e88148c0c9e24305f99e5dbc2ac4fb647edc3f24858c8fa1ee284771",
+    "keygenSeed": "4933b5e62b246a8821cf463eefdd3543bd79d376d1232fa09dd98e23e94d5c443ffa89592a51a24b698aaea365688590",
+    "publicKey": "3ffa89592a51a24b698aaea3656885907df5d25f855b6ee65cdcc4783c1a8043",
+    "address": "0xd5fb0ba4e2975d8070103853c13deeb819f06943"
+  },
+  {
+    "name": "abandon-128s-chain-max",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "",
+    "chainId": 2147483647,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/2147483647'/1'/0'",
+    "seed": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "master": "75adc565bc8134b734544e132c14ca87e37a108c34d184d991d8cd8365d89596d6df5f7b2c2ad025f94ec4f64851b6bdcba2541ec528a015e43898dfe0f52afa",
+    "nodes": [
+      "d34df788bb2a266ba94f8861bd14b9448d94bbd0bac32d05de6b5fb8e905ac15183b9a57158e5e9becd68505de9d35fc8e033f647ce56f1540d7f89258046eca",
+      "eda275b72256191d8303f5b54948183551f8c96d4f393c7eabc14dec3635cc5260b2f2d9ef015e23740a95724d7c73879f7a68d8289b3ffe2a87545afe9f197f",
+      "4b1d8c01bacfdb3bdf7d3dda2ad5328ae369f9c215cddd597e447936fa123e957852a842d6dceea7f71c4af38b91f3267f04cda36db164b7537d21f2120f1674",
+      "cfe423a45adbd082348305f56f6fdab20d41b6ff0fa6e350253aca29bd758695355217028a841a17cd36d51fc7b3fb614818a4bd11316c42fbcaf93bafa9bf74"
+    ],
+    "leaf": "6ce62e279c2816c15076d79f8558ff7ceda9a5eaf325e8be976090306a00df21",
+    "keygenSeed": "dc5537846d0f1ff24a9fca200d8aee1ead1409183865a3821582cf5b1c1537760f2a6de2dde4e1f99ba4a0bddf5bd7ca",
+    "publicKey": "0f2a6de2dde4e1f99ba4a0bddf5bd7ca2dc4336df08ce7b785f0a7dc4cc8058a",
+    "address": "0xa8ff0316087efd26e6374fef5ad069db606a66ce"
+  },
+  {
+    "name": "abandon-128s-pass-TREZOR",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "TREZOR",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/7777'/1'/0'",
+    "seed": "c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04",
+    "master": "4cb4443abb37d8f65eb1e2e2dc0db16e6fc55c43e0277c1c55020c810e63321847152445e0beaf432edf513940be0ac349a807ecd8c13b3df56424e2cfdd7d44",
+    "nodes": [
+      "cc95de9f3ff3a5009232c7bb6935b041c59f7266861cd58f4111bd622040af0109ad6d6373859162b6ebc9ffc1b11f4ddd9bbc1fa8278aef6b3a973a7e6ac594",
+      "3678335e1badeaede367ff25551e06795835c596e2b498487df9104fe343beb452bb3b666aaa2894d198d4110202b62de10d27078ea4968f4a048bc6d55687db",
+      "bea823e073f3e2acc4d0ffe3f4e3b9172ff2eca5596c406874014c86306b905ef050ebf61fef1b4f60de75a184cba9f713f73533a368a22303f0ffdb7c246fa5",
+      "5d318dc69d21d8d37c5c380a3f01fccabd4bc94280b9671c394aec830c0f7001c860125bc926cd8e814e18f6683744dda0eafde861266b443a1c83b0829f98bc"
+    ],
+    "leaf": "3fd8bfde71c307eb689e44758b0464a8c266810a0bc086c4dc8df16ddfdeac5e",
+    "keygenSeed": "84a0fb3eef084133e94d0354f0c96e32f8d3e85b661025446b4be24c6b9d91f71ab4c05d265bde701d6a1cec8facc428",
+    "publicKey": "1ab4c05d265bde701d6a1cec8facc428eed2a553ad07537f9c1b3d40f32aec18",
+    "address": "0xf214250e6957ff36c1fc105d45f446d996abf8ce"
+  },
+  {
+    "name": "abandon-128s-pass-nfc",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "pässwörd",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/7777'/1'/0'",
+    "seed": "f159596e1a257152783ecca3910131fb6496ae4616d76f9b4e060d0e2fead51e2ab2af2c4bb340ce6c683466324af2654b9e31bc05c93ad05025c46a83424485",
+    "master": "7db9384af03b301300d1900389aa76281c276a730361a889f2b56d6b0f7de3671e427341ab9c1f9e1bcb4906eb4cc5092e2a0790512ce7b10481ebbfdf22364f",
+    "nodes": [
+      "d49c18f02ebcac811fa20e80ff28632f6ab316ffdb74ddd9d363da03841e9f59ce5aec9974a785ec50739176a10737347e8a4cd3bab66bb392de0bab532ef34f",
+      "d8ea91954496d1bdc79aee4725772fd1fb764355c71271d233952f3ae59d0da3ee26089c009e7a37dc02c683c8e923740d32ca67db6c6ccd577c402c42b9bdcf",
+      "b1564b33138fb3e6926fcd88be58e1b1c10c57958739739a243c8c19579673158193f7beb34000cf418d79f178069245230bcbc1b2b439418412fa086c1ac660",
+      "6b3caba7035c6275ae05e21b7cf8e83167ac92636a7ae4b97dcfd7fb4bce24bfc46dcf734c9167a4ec6ed581ab593e9cdb47abba943a7183cddcd855a00aa39d"
+    ],
+    "leaf": "32cacde4d9116cebda86edd75f74bca2ca95c9a34eaa691f5c1eab4f8c716afc",
+    "keygenSeed": "0429d78d5cd151b26c35105f572d7476d3742161e83254811ceaf888b7e6679200c82fb6d1e3a906396df5ccc04b3c3b",
+    "publicKey": "00c82fb6d1e3a906396df5ccc04b3c3b20afeba350920ae7fc320432f03854f9",
+    "address": "0xe5f08e3d002f2683272397d0123e5f7870302c29"
+  },
+  {
+    "name": "abandon-128s-pass-nfd",
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "passphrase": "pässwörd",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/7777'/1'/0'",
+    "seed": "f159596e1a257152783ecca3910131fb6496ae4616d76f9b4e060d0e2fead51e2ab2af2c4bb340ce6c683466324af2654b9e31bc05c93ad05025c46a83424485",
+    "master": "7db9384af03b301300d1900389aa76281c276a730361a889f2b56d6b0f7de3671e427341ab9c1f9e1bcb4906eb4cc5092e2a0790512ce7b10481ebbfdf22364f",
+    "nodes": [
+      "d49c18f02ebcac811fa20e80ff28632f6ab316ffdb74ddd9d363da03841e9f59ce5aec9974a785ec50739176a10737347e8a4cd3bab66bb392de0bab532ef34f",
+      "d8ea91954496d1bdc79aee4725772fd1fb764355c71271d233952f3ae59d0da3ee26089c009e7a37dc02c683c8e923740d32ca67db6c6ccd577c402c42b9bdcf",
+      "b1564b33138fb3e6926fcd88be58e1b1c10c57958739739a243c8c19579673158193f7beb34000cf418d79f178069245230bcbc1b2b439418412fa086c1ac660",
+      "6b3caba7035c6275ae05e21b7cf8e83167ac92636a7ae4b97dcfd7fb4bce24bfc46dcf734c9167a4ec6ed581ab593e9cdb47abba943a7183cddcd855a00aa39d"
+    ],
+    "leaf": "32cacde4d9116cebda86edd75f74bca2ca95c9a34eaa691f5c1eab4f8c716afc",
+    "keygenSeed": "0429d78d5cd151b26c35105f572d7476d3742161e83254811ceaf888b7e6679200c82fb6d1e3a906396df5ccc04b3c3b",
+    "publicKey": "00c82fb6d1e3a906396df5ccc04b3c3b20afeba350920ae7fc320432f03854f9",
+    "address": "0xe5f08e3d002f2683272397d0123e5f7870302c29"
+  },
+  {
+    "name": "legal-128f-acct5",
+    "mnemonic": "legal winner thank year wave sausage worth useful legal winner thank yellow",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 2,
+    "account": 5,
+    "path": "m/5051'/7777'/2'/5'",
+    "seed": "878386efb78845b3355bd15ea4d39ef97d179cb712b77d5c12b6be415fffeffe5f377ba02bf3f8544ab800b955e51fbff09828f682052a20faa6addbbddfb096",
+    "master": "bd9ab62c8b7db361068104f31ec5d0e75da849b3e2e9f23711d14fab678e610d44cac5034219be489dd2f4e6da37a191fa3484830da048c312a3f77717d7a50e",
+    "nodes": [
+      "bd0657235fda5d6b23ce026cc63af6a74fe8a5a18cdc920be48f65aa01e9a28ae2ba5e09a46fe172ee5f80e729cc7ff75386c15b07fa0bb27bbbe4e400427a13",
+      "90c65bebaa64a25d40c62b8a64391671519913e4f947b3bb0de1a70b09cf1d21a72b7c8bfc6047d663f96588cfe732939835fed2501a1d49f0d603e9a443f2f3",
+      "89a113d236a6055b790b8f9473bf8387e019f73fe316653f851b21fe950abada94ac3c12339327f6a4ab287f2620fbabdf2a6cfe03b648ecd85b318da202a5e8",
+      "63a20116216d449f8716983a9644f431ddcfb08c6988cfd498d4cdc7d6dae33f977d08d9f8b584f7b4e9fb41b4d41c2e9e9d1203c9474c7ebc0f39e5a85db76e"
+    ],
+    "leaf": "2132ce4392b8e77860299a7eecfbcbf3f755c1d87422e894fa57b959d1f2667e",
+    "keygenSeed": "3008e704d985b058eba5c2494f2194fc89edaa355fda21a6c54262797a3e408bf708f80875ffdc2e53ad13545dc1ec66",
+    "publicKey": "f708f80875ffdc2e53ad13545dc1ec66cedf2f2ff8a3333f97e914b28485ee17",
+    "address": "0x8ff8a6179f2ca6ca49dd28451f9b16ff1dda07ab"
+  },
+  {
+    "name": "zoo24-128s-acct0",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+    "passphrase": "",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 0,
+    "path": "m/5051'/7777'/1'/0'",
+    "seed": "e28a37058c7f5112ec9e16a3437cf363a2572d70b6ceb3b6965447623d620f14d06bb321a26b33ec15fcd84a3b5ddfd5520e230c924c87aaa0d559749e044fef",
+    "master": "e8cad91cf0d61560c50d5d0fa9fd4a8d6d29fbec97aade85ee3355e308e8e21a19233d34415f361d643c5ae554eb4006d8dd4314fa9ecce6db854857ef577c48",
+    "nodes": [
+      "473b221bae04b4eae69356ddc5cf0a1c69bc278147319294626b43ccc826668abe0e4f8866408aa47949fecbe73e40b95f0e8ab38f7499093c05f7845ce24f09",
+      "59a57fdcfd83f2a9df19f8dab13832b3bc15c49e3f1346c9bc0be3e20e11f96802bbbf2d79622db37f888d4fa4aea2815ede8b7a8a8292c5c6964b3e3d2ab904",
+      "1c57d035db046e2f1ae45f53a9621e77929896018b2b79d754e041eefb76d18065733608fac436fc9a3f8d8114c4d6d44a13c5a3848b59ea5b2301ceed9b23d6",
+      "855dba1e4292649caa5e7b1a6c27a0fcc4bead062238b7578594ae97f2de9c12f1a959a6bc7e8fa5b57e76feb897823964689a56397730d8924dcc81185b159c"
+    ],
+    "leaf": "5a37aea11f59e7198953a34d6a3d8726f7a2095e6dba4b618119ceaf851241c1",
+    "keygenSeed": "457833a7cf563603ba0a6e17892e669784765a256048350321bfd8cf50fe73b29bd42827197efcf1b74578f11226dfce",
+    "publicKey": "9bd42827197efcf1b74578f11226dfceb164a23468be35a7e63a4d50a994631a",
+    "address": "0x167cc42e54b5e513c25b651eccdeb3e9016ce690"
+  },
+  {
+    "name": "zoo24-128s-acct3-pass",
+    "mnemonic": "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote",
+    "passphrase": "correct horse battery staple",
+    "chainId": 7777,
+    "alg": 1,
+    "account": 3,
+    "path": "m/5051'/7777'/1'/3'",
+    "seed": "6a02c5ce2cb52ded35cb8f6bdbc7e600e0e4b401595ab7cfeb0ca81ffde20df03131672bfb8e34d9e886ea8cb965e404cb13cf48e3b6c49b729f418f6885c233",
+    "master": "9eb91beb78b7a95fef94ccd9b244f05ca33bcf48b307b52386881bf414be5cfab4d20626cb3a1c899f2e3d258bf1484407fcc1775dd99283e55da51680254d8b",
+    "nodes": [
+      "ead32fe9ccaedab747a164805e516b6c1bc38e5f2422c3ac09e6815f09b44a2126b6b1ce4553f13d5c184036a4bd108947ece5d81b511e439c6c75e95dead80f",
+      "e4c732ae692cc30e17ad84a1d1e28642c1934dbf6dad2b50659777a2fc6077c8b2cfd168c14c20918248c99d2f5bfcf358af4445af0a1ad6936ae16b6dfe7ac9",
+      "16ef8a9244d7dadb13f82b77dff4816b10d1648cd98929231444433466df351c49b74d4408cee6c05b97f167d99cbec6af2fdcf67ae013011c21981b1cd81dbc",
+      "ba7a4dccbbc28fcf9e76e2c4dc7468ecbc3d15a8cedaadb9393e9f5c9f4ca9439b236b731980b91e8290c392d5b38bee605a0ca1f9b0b6c67d8fff20fd513fc7"
+    ],
+    "leaf": "36809f46614803b5c4bb74e8f96683017b4531d119667dd88283ad27f7cddca3",
+    "keygenSeed": "57a1605c82cad386354820125e20e8e794dd423084197aa99187d63e8898d26aa47f9837c5b4b56016d2a03f99a14d8d",
+    "publicKey": "a47f9837c5b4b56016d2a03f99a14d8d2b9dfe93ba4d00acdd985e7a52081318",
+    "address": "0x27f4aae859617649e9949b99899100c92a41f3fc"
+  }
+]
