@@ -98,3 +98,17 @@ m / 5051' / chainId' / alg' / account'
 - 全部原语都是哈希（PBKDF2-HMAC-SHA512、SHAKE256），不依赖任何会被量子计算机破解的困难问题。BIP39 种子有 512 位，256 位熵的助记词在 Grover 算法下仍有约 128 位安全强度。
 - 各派生步骤使用不同的域字符串，并且都与链上的 `PQCHAIN/KEYGEN/v1`、`PQCHAIN/ADDR/v1`、`PQCHAIN/TX/v1` 区分开。
 - 不用 BIP32：BIP32 依赖 secp256k1 的点加运算，对 SLH-DSA 没有意义；与 BIP32 共用同一助记词也不会泄露 PQHD 的密钥，因为两边经过的哈希和域完全不同。
+
+## 附录 A：Ledger 配置（草案）
+
+Ledger 等安全芯片钱包的应用无法读取 BIP39 种子，只能请求操作系统按 BIP32 或 SLIP-21 派生（见 [M7 可行性评估](m7-ledger.md)）。为此定义 PQHD v1 的 Ledger 配置：
+
+```
+LedgerSeed = SLIP21Key(BIP39 种子, "PQCHAIN/HD/v1")    # SLIP-0021：Key(m/"PQCHAIN/HD/v1")，32 字节
+```
+
+然后把 `LedgerSeed` 当作第 3.2 节的 seed，其余步骤不变。硬件账户使用算法 2（SLH-DSA-SHAKE-128f），路径为 `m/5051'/chainId'/2'/account'`。
+
+- 同一组助记词，Ledger 配置与默认配置得到的账户**不同**，钱包界面必须把两者区分为不同的账户类型。
+- 参考实现：`pqhd.SLIP21Key`、`pqhd.LedgerSeed`；SLIP-21 部分通过规范中的全部示例值（`TestSLIP21Vectors`）。
+- 本附录在真机验证之前是草案，测试向量尚未发布，可能修改。

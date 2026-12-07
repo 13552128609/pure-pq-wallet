@@ -11,6 +11,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - M3 结果（DApp 接口、预签名）：[docs/m3.md](docs/m3.md)
 - M5 结果（二维码离线签名器）：[docs/m5.md](docs/m5.md)
 - M6 结果（本机签名助手）：[docs/m6.md](docs/m6.md)
+- M7 Ledger 可行性评估：[docs/m7-ledger.md](docs/m7-ledger.md)
 - M4 结果（Firefox、安全评审、打包）：[docs/m4.md](docs/m4.md)、[安全评审](docs/security-review.md)、[内测安装说明](docs/install.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
@@ -43,4 +44,4 @@ test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、离线签�
                       # MANUAL=1 重新生成使用手册截图（docs/img/manual）
 ```
 
-状态：M0–M6 已完成（2026-12-07）。
+状态：M0–M6 已完成；M7（自研 Ledger 应用）完成可行性评估和软件侧派生，真机测量门槛尚未执行（需要 Ledger 设备）。（2026-12-07）
