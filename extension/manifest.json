@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PQ Wallet (dev)",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Post-quantum (SLH-DSA) wallet for PQ-Chain.",
   "minimum_chrome_version": "116",
   "background": {
@@ -18,7 +18,8 @@
   "permissions": [
     "storage",
     "offscreen",
-    "alarms"
+    "alarms",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",

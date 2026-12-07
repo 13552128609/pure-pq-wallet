@@ -59,6 +59,7 @@ export async function launchChrome({ executable = process.env.CHROME ?? "google-
 
   return {
     version,
+    profile,
     send,
     on(fn) { listeners.push(fn); },
     async close() {

@@ -47,6 +47,7 @@ async function launchChromeDriver({ headless = process.env.HEADFUL !== "1" } = {
   return {
     kind: "chrome",
     product: c.version.product,
+    profileDir: c.profile,
     cdp: c,
     async loadExtension(path) {
       const { id } = await c.send("Extensions.loadUnpacked", { path });

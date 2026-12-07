@@ -150,9 +150,9 @@ function renderAccounts() {
     main.append(bal);
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.textContent = a.type === "imported" ? "导入" : a.type === "qr" ? `二维码 #${a.index}` : `#${a.index}`;
+    tag.textContent = a.type === "imported" ? "导入" : a.type === "qr" ? `二维码 #${a.index}` : a.type === "native" ? `本机助手 #${a.index}` : `#${a.index}`;
     row.append(main, tag);
-    if (a.type === "qr") {
+    if (a.type === "qr" || a.type === "native") {
       const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
       del.onclick = (e) => { e.stopPropagation(); busy(del, "", async () => { await call("removeQRAccount", { address: a.address }); await render(); }); };
       row.append(del);
@@ -270,6 +270,22 @@ $("btn-export").onclick = () => busy($("btn-export"), "导出中（Argon2id）�
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   status("已生成 keystore 文件");
+});
+
+$("btn-native").onclick = () => busy($("btn-native"), "连接本机签名助手…", async () => {
+  const st = await call("nativeStatus");
+  if (!st.available) throw new Error("找不到本机签名助手（" + st.error + "）。请先安装 pqwallet-host，见使用手册。");
+  if (!st.hasVault) throw new Error("本机签名助手还没有钱包：请先运行 pqwallet-host init");
+  if (!st.unlocked) {
+    if ($("native-pw-label").hidden) { $("native-pw-label").hidden = false; status("请输入本机签名助手的密码后再点一次"); return; }
+    await call("nativeUnlock", { password: $("native-password").value });
+    $("native-password").value = "";
+    $("native-pw-label").hidden = true;
+  }
+  const r = await call("pairNative", { count: 3 });
+  $("native-state").textContent = `已连接（指纹 ${r.fingerprint}），新增 ${r.added} 个账户`;
+  await render();
+  status("");
 });
 
 $("btn-pair").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("pair.html") });

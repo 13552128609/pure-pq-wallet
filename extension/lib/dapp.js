@@ -181,6 +181,18 @@ export function installDapp(w) {
       to: to ?? "", value, data,
     };
     rec.view.tx = describeTx(rec.tx, rec.account.address);
+    if (rec.account.type === "native") {
+      // Native helper: the same request payload, signed by pqwallet-host; still pre-signed.
+      const q = await w.core("airgapTxRequest", { account: rec.account, origin: rec.origin, tx: rec.tx });
+      rec.signState = "signing";
+      rec.signStart = Date.now();
+      rec.presign = w.nativeCall("sign", { payload: q.payload }, 120000)
+        .then((r) => w.core("airgapAssembleTx", { account: rec.account, tx: rec.tx, id: q.id, payload: r.payload }))
+        .then((signed) => { rec.signState = "done"; rec.signMs = Date.now() - rec.signStart; return signed; },
+          (e) => { rec.signState = "error"; rec.signError = e.message; throw e; });
+      rec.presign.catch(() => {});
+      return;
+    }
     if (rec.account.type === "qr") {
       // Offline signer: show the request as an animated QR instead of signing here.
       const q = await w.core("airgapTxRequest", { account: rec.account, origin: rec.origin, tx: rec.tx });
@@ -454,6 +466,11 @@ export function installDapp(w) {
             if (acc.type === "qr") {
               if (!rec.qrResult) fail(ERR.internal("尚未收到二维码签名器的签名"));
               return rec.qrResult;
+            }
+            if (acc.type === "native") {
+              const q = await w.core("airgapMsgRequest", { account: acc, origin, msgKind: kind, message });
+              const r = await w.nativeCall("sign", { payload: q.payload }, 120000);
+              return w.core("airgapAssembleMsg", { account: acc, msgKind: kind, message, id: q.id, payload: r.payload });
             }
             return w.core("signMessage", { chainId: network.chainId ?? 0, account: w.refOf(acc), kind, message });
           },

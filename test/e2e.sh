@@ -54,8 +54,8 @@ for name in abandon-128s-acct0 abandon-128s-acct2; do
   say "fund $name $ACCT"
   PQ_PASSWORD=$(cat "$D/password.txt") "$WORK/bin/pqwallet" transfer --rpc "$RPC" --key "$KS" --to "$ACCT" --value 1000 --wait
 done
-(cd "$ROOT" && go build -o "$WORK/bin/pqsigner" ./cmd/pqsigner)
-export PQ_KEYSTORE=$KS PQ_KEYSTORE_PASSWORD_FILE=$D/password.txt PQ_CLI=$WORK/bin/pqwallet PQ_SIGNER=$WORK/bin/pqsigner
+(cd "$ROOT" && go build -o "$WORK/bin/pqsigner" ./cmd/pqsigner && go build -o "$WORK/bin/pqwallet-host" ./cmd/pqwallet-host)
+export PQ_KEYSTORE=$KS PQ_KEYSTORE_PASSWORD_FILE=$D/password.txt PQ_CLI=$WORK/bin/pqwallet PQ_SIGNER=$WORK/bin/pqsigner PQ_HOST=$WORK/bin/pqwallet-host
 
 # Contracts for the DApp test (artifacts from the chain repo): an ERC-20 with
 # tokens for account #0, and PQVerifyDemo (calls the 0x…0901 precompile).
@@ -87,6 +87,10 @@ PQ_RPC=$RPC node "$ROOT/test/ethers_compat.mjs" || rc=1
 if [ "${SHOTS:-0}" = 1 ]; then
   say "== screenshots -> $WORK/shots =="
   PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC SHOTS_DIR=$WORK/shots node "$ROOT/test/screenshots.mjs" || rc=1
+fi
+if [[ " ${BROWSERS:-chrome firefox} " == *" chrome "* ]]; then
+  say "== [chrome] native signing helper (M6) =="
+  PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC node "$ROOT/test/e2e_native.mjs" || rc=1
 fi
 if [ "${MANUAL:-0}" = 1 ]; then
   say "== screenshots for docs/使用手册.md -> docs/img/manual =="

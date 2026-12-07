@@ -137,7 +137,8 @@ func airgapTxRequest(in json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"id": hex.EncodeToString(id), "parts": airgap.Parts(airgap.TypeRequest, b, airgap.FragRequest, 5)}, nil
+	return map[string]any{"id": hex.EncodeToString(id), "payload": "0x" + hex.EncodeToString(b),
+		"parts": airgap.Parts(airgap.TypeRequest, b, airgap.FragRequest, 5)}, nil
 }
 
 // airgapMsgRequest({account, origin, msgKind, message}) -> {id, parts}
@@ -157,7 +158,8 @@ func airgapMsgRequest(in json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"id": hex.EncodeToString(id), "parts": airgap.Parts(airgap.TypeRequest, b, airgap.FragRequest, 5)}, nil
+	return map[string]any{"id": hex.EncodeToString(id), "payload": "0x" + hex.EncodeToString(b),
+		"parts": airgap.Parts(airgap.TypeRequest, b, airgap.FragRequest, 5)}, nil
 }
 
 func sigFor(payloadHex, idHex string) (*airgap.Signature, error) {

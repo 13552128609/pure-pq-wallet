@@ -89,6 +89,12 @@
     <p class="muted">私钥保存在离线设备上；钱包只显示二维码请求并接收签名。</p>
     <button id="btn-pair" class="secondary">连接二维码签名器</button>
 
+    <h2>本机签名助手</h2>
+    <p class="muted">私钥保存在本机的 pqwallet-host 程序中（浏览器之外），签名更快。需要先安装助手程序。</p>
+    <p id="native-state" class="muted"></p>
+    <label id="native-pw-label" hidden>助手密码<input id="native-password" type="password" autocomplete="off"></label>
+    <button id="btn-native" class="secondary">连接本机签名助手</button>
+
     <h2>已连接的网站</h2>
     <div id="sites" class="muted"></div>
 

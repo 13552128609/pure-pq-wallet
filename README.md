@@ -10,6 +10,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - M2 结果：[docs/m2.md](docs/m2.md)
 - M3 结果（DApp 接口、预签名）：[docs/m3.md](docs/m3.md)
 - M5 结果（二维码离线签名器）：[docs/m5.md](docs/m5.md)
+- M6 结果（本机签名助手）：[docs/m6.md](docs/m6.md)
 - M4 结果（Firefox、安全评审、打包）：[docs/m4.md](docs/m4.md)、[安全评审](docs/security-review.md)、[内测安装说明](docs/install.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
@@ -23,6 +24,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - `pqmsg/`：PQ 消息签名格式
 - `ur/`、`airgap/`：二维码离线签名协议（BC-UR 喷泉码）
 - `cmd/pqsigner/`、`signer/`：命令行和网页离线签名器
+- `cmd/pqwallet-host/`：本机签名助手（Native Messaging）
 - `bip39/`：BIP39 英文助记词（官方测试向量）
 - `pqhd/`：PQHD v1 派生；`pqhd/testdata/pqhd-v1.json` 为测试向量
 - `cmd/pqhd-vectors/`：重新生成测试向量
@@ -41,4 +43,4 @@ test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、离线签�
                       # MANUAL=1 重新生成使用手册截图（docs/img/manual）
 ```
 
-状态：M0–M5 已完成（2026-12-07）。
+状态：M0–M6 已完成（2026-12-07）。

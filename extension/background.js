@@ -236,7 +236,7 @@ async function ensureHD(network) {
 }
 
 function refOf(acc) {
-  if (acc.type === "qr") throw new Error("二维码签名器账户的私钥不在本钱包中");
+  if (acc.type === "qr" || acc.type === "native") throw new Error("该账户的私钥不在本钱包中");
   return acc.type === "imported"
     ? { type: "imported", address: acc.address }
     : { type: "hd", alg: acc.alg, index: acc.index };
@@ -249,6 +249,42 @@ async function findAccount(network, address) {
   const acc = all.find((a) => a.address.toLowerCase() === want);
   if (!acc) throw new Error("未知账户");
   return acc;
+}
+
+// ----------------------------------------------------- native helper (M6) --
+//
+// pqwallet-host keeps its own encrypted vault outside the browser and signs
+// the same request payloads as the offline QR signer. Every request it signs
+// was approved in the confirmation window first.
+
+const NATIVE_HOST = "org.wanchain.pqwallet";
+let nativePort = null;
+const nativePending = new Map();
+let nativeNext = 1;
+
+function nativeCall(method, params = {}, timeoutMs = 30000) {
+  if (!nativePort) {
+    nativePort = chrome.runtime.connectNative(NATIVE_HOST);
+    nativePort.onMessage.addListener((m) => {
+      const p = nativePending.get(m.id);
+      if (p) { nativePending.delete(m.id); p.resolve(m); }
+    });
+    nativePort.onDisconnect.addListener(() => {
+      const why = chrome.runtime.lastError?.message ?? "本机签名助手已断开";
+      for (const p of nativePending.values()) p.reject(new Error(why));
+      nativePending.clear();
+      nativePort = null;
+    });
+  }
+  const id = nativeNext++;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { nativePending.delete(id); reject(new Error("本机签名助手无响应")); }, timeoutMs);
+    nativePending.set(id, {
+      resolve: (m) => { clearTimeout(timer); m.error ? reject(new Error("本机签名助手：" + m.error)) : resolve(m.ok); },
+      reject: (e) => { clearTimeout(timer); reject(e); },
+    });
+    try { nativePort.postMessage({ id, method, ...params }); } catch (e) { clearTimeout(timer); nativePending.delete(id); reject(e); }
+  });
 }
 
 // ---------------------------------------------------------------- actions --
@@ -477,6 +513,37 @@ const actions = {
     return { added, device: r.device, fingerprint: r.fingerprint, chains: [...new Set(r.accounts.map((a) => a.chainId))] };
   },
 
+  // ---- native signing helper (M6) ----
+
+  async nativeStatus() {
+    try { return { available: true, ...(await nativeCall("hello", {}, 5000)) }; }
+    catch (e) { return { available: false, error: e.message }; }
+  },
+  async nativeUnlock({ password }) { return nativeCall("unlock", { password }, 60000); },
+  async nativeLock() { return nativeCall("lock"); },
+
+  // pairNative({count}): accounts of the helper on the current network.
+  async pairNative({ count = 3 }) {
+    await requireUnlocked();
+    const network = await getNetwork();
+    if (!network.chainId) throw new Error("请先连接网络");
+    const r = await nativeCall("accounts", { chainId: network.chainId, from: 0, count }, 60000);
+    const parsed = await core("airgapParseAccounts", { payload: r.payload });
+    const { qrAccounts } = await store.get("qrAccounts");
+    const all = qrAccounts ?? {};
+    const list = all[network.chainId] ?? [];
+    let added = 0;
+    for (const a of parsed.accounts) {
+      if (!list.some((b) => b.address === a.address)) {
+        list.push({ ...a, type: "native", fingerprint: parsed.fingerprint, device: parsed.device });
+        added++;
+      }
+    }
+    all[network.chainId] = list;
+    await store.set({ qrAccounts: all });
+    return { added, fingerprint: parsed.fingerprint };
+  },
+
   async removeQRAccount({ address }) {
     const { qrAccounts } = await store.get("qrAccounts");
     const all = qrAccounts ?? {};
@@ -493,6 +560,7 @@ const actions = {
 const dapp = installDapp({
   store, core, rpc, getNetwork, getNetworks, allAccounts, findAccount, refOf, isUnlocked, verifyNetwork,
   unlock: (password) => actions.unlock({ password }),
+  nativeCall,
   switchNetwork: (id) => actions.switchNetwork({ id }),
   addNetwork: (name, rpcUrl, opts = {}) => actions.addNetwork({ name, rpcUrl, ...opts }),
 });
@@ -500,7 +568,7 @@ Object.assign(actions, dapp.confirmActions);
 
 // Actions after which connected sites may see different accounts or chain.
 const STATE_CHANGING = new Set(["unlock", "lock", "createVault", "resetWallet", "selectAccount", "addAccount",
-  "switchNetwork", "addNetwork", "removeNetwork", "importKeystore", "removeImported", "pairAirgap", "removeQRAccount"]);
+  "switchNetwork", "addNetwork", "removeNetwork", "importKeystore", "removeImported", "pairAirgap", "removeQRAccount", "pairNative"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "background") return false;
