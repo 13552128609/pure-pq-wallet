@@ -3,3 +3,4 @@ test/.work/
 extension/wasm/wallet.wasm
 extension/wasm/wasm_exec.js
 dist/
+/release/

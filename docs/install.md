@@ -7,22 +7,26 @@ PQ Wallet 目前以未上架的开发者模式分发，仅供内部测试。**�
 在仓库根目录运行：
 
 ```bash
-scripts/package.sh
+scripts/build.sh
 ```
 
-生成的文件在 `dist/`：
+每次构建都会清空并重新生成 `release/`：
 
 | 文件 | 用途 |
 | --- | --- |
-| `pqwallet-chrome-<版本>.zip` | Chrome、Edge、Brave 等 Chromium 浏览器（需 116 或更高版本） |
-| `pqwallet-firefox-<版本>.zip` | Firefox（需 128 或更高版本） |
-| `SHA256SUMS` | 安装包的 SHA-256 校验值 |
+| `pqwallet-chrome-<提交号>.zip` | Chrome、Edge、Brave 等 Chromium 浏览器（需 116 或更高版本） |
+| `pqwallet-firefox-<提交号>.zip` | Firefox（需 128 或更高版本） |
+| `SHA256SUMS` | 上面两个安装包的 SHA-256 校验值 |
 
-分发时请同时提供 `SHA256SUMS`，测试人员安装前用 `sha256sum -c SHA256SUMS` 核对。构建是可复现的：同一提交、同一 Go 版本下，任何人运行 `scripts/package.sh` 都应得到相同的校验值。
+`<提交号>` 是构建时 Git 提交号的前 12 位。工作区有未提交的修改时，后面会加 `-dirty`，这种包不要分发。只想编译、不打包时用 `SKIP_RELEASE=1 scripts/build.sh`。
+
+需要按版本号命名的安装包（另含离线网页签名器 `pqsigner-web-<版本>.zip`）时运行 `scripts/package.sh`，结果在 `dist/`。两处的扩展安装包内容完全相同，只有文件名不同。
+
+分发时请同时提供 `SHA256SUMS`，测试人员安装前在安装包所在目录运行 `sha256sum -c SHA256SUMS` 核对。构建是可复现的：同一提交、同一 Go 版本下，任何人构建都应得到相同的校验值。
 
 ## Chrome
 
-1. 把 `pqwallet-chrome-<版本>.zip` 解压到一个固定的目录（之后不要移动或删除它）。
+1. 把 `pqwallet-chrome-<提交号>.zip` 解压到一个固定的目录（之后不要移动或删除它）。
 2. 打开 `chrome://extensions`，打开右上角的“开发者模式”。
 3. 点“加载已解压的扩展程序”，选择解压后的目录。
 4. 点工具栏的拼图图标，把 PQ Wallet 固定到工具栏。

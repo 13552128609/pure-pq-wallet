@@ -39,7 +39,8 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 go test ./...
 python3 -I scripts/check_pqhd_vectors.py
 scripts/build.sh      # 生成 extension/wasm/，之后在 chrome://extensions 加载 extension/
-scripts/package.sh    # 生成 dist/ 下的 Chrome、Firefox 内测安装包和 SHA256SUMS
+                      # 同时重新生成 release/：pqwallet-{chrome,firefox}-<提交号>.zip 和 SHA256SUMS
+scripts/package.sh    # 生成 dist/ 下按版本号命名的 Chrome、Firefox、网页签名器安装包和 SHA256SUMS
 test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、离线签名器、空闲）+ ethers 兼容性
                       # MANUAL=1 重新生成使用手册截图（docs/img/manual）
 ```
