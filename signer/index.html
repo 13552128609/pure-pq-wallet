@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="pq-worker" content="../extension/worker.js">
+<title>PQ 离线签名器</title>
+<link rel="stylesheet" href="../extension/popup.css">
+<link rel="stylesheet" href="../extension/confirm.css">
+<link rel="stylesheet" href="signer.css">
+</head>
+<body>
+<header><strong>PQ 离线签名器</strong> <span class="muted" id="net-state"></span></header>
+<p id="online-warning" class="warn" hidden>此设备当前联网。离线签名器应在从不联网的设备上使用（例如开启飞行模式的旧手机）。</p>
+
+<section id="v-setup" hidden>
+  <h2>创建或恢复</h2>
+  <button id="btn-gen" class="secondary">生成 24 词助记词</button>
+  <label>助记词<textarea id="mnemonic" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
+  <p class="muted">抄写在纸上离线保存。与浏览器钱包使用同一套派生规则（PQHD v1），同一助记词得到相同的账户。</p>
+  <label>BIP39 口令（可选）<input id="passphrase" type="password" autocomplete="off"></label>
+  <label>本机密码（至少 8 个字符）<input id="password" type="password" autocomplete="new-password"></label>
+  <button id="btn-create">保存</button>
+</section>
+
+<section id="v-locked" hidden>
+  <label>密码<input id="unlock-password" type="password" autocomplete="current-password"></label>
+  <button id="btn-unlock">解锁</button>
+</section>
+
+<section id="v-main" hidden>
+  <nav class="tabs">
+    <button data-tab="sign" class="tab on">签名</button>
+    <button data-tab="export" class="tab">导出账户</button>
+    <button data-tab="settings" class="tab">设置</button>
+  </nav>
+
+  <div id="t-sign">
+    <p class="muted">扫描钱包显示的签名请求二维码，或粘贴请求文本。</p>
+    <button id="btn-scan" class="secondary">用摄像头扫描请求</button>
+    <video id="video" hidden muted></video>
+    <textarea id="req-text" rows="3" spellcheck="false" placeholder="UR:PQ-SIGN-REQUEST/…"></textarea>
+    <button id="btn-req" class="secondary">读取请求</button>
+    <div id="req-view"></div>
+    <div class="actions"><button id="btn-reject" class="secondary" hidden>拒绝</button><button id="btn-sign" hidden>签名</button></div>
+    <div id="sig-out" hidden>
+      <p>请用钱包扫描下面的签名二维码（<span id="sig-frame"></span>），或复制文本。</p>
+      <canvas id="sig-canvas" class="qr"></canvas>
+      <textarea id="sig-text" rows="3" readonly spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div id="t-export" hidden>
+    <label>chainId<input id="ex-chain" inputmode="numeric" value="7777"></label>
+    <label>账户数量<input id="ex-count" inputmode="numeric" value="5"></label>
+    <button id="btn-export">显示账户二维码</button>
+    <canvas id="ex-canvas" class="qr" hidden></canvas>
+    <textarea id="ex-text" rows="3" readonly spellcheck="false" hidden></textarea>
+  </div>
+
+  <div id="t-settings" hidden>
+    <button id="btn-lock" class="secondary">锁定</button>
+    <details><summary>从本设备删除</summary>
+      <p class="muted">删除前请确认助记词已备份。</p>
+      <button id="btn-reset" class="danger">删除</button>
+    </details>
+  </div>
+</section>
+
+<pre id="status" aria-live="polite"></pre>
+<script src="../extension/vendor/qrcode.js"></script>
+<script src="../extension/vendor/jsQR.js"></script>
+<script src="signer.js" type="module"></script>
+</body>
+</html>

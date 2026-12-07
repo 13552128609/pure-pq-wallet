@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export async function launchChrome({ executable = process.env.CHROME ?? "google-chrome", headless = true } = {}) {
+export async function launchChrome({ executable = process.env.CHROME ?? "google-chrome", headless = true, lang = process.env.CHROME_LANG ?? null } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "pqwallet-chrome-"));
   const args = [
     "--remote-debugging-pipe",
@@ -16,6 +16,7 @@ export async function launchChrome({ executable = process.env.CHROME ?? "google-
     "--no-first-run", "--no-default-browser-check", "--disable-sync",
     "--disable-features=Translate,MediaRouter",
     ...(headless ? ["--headless=new"] : []),
+    ...(lang ? [`--lang=${lang}`] : []),
     "about:blank",
   ];
   const proc = spawn(executable, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });

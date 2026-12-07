@@ -29,6 +29,9 @@ import (
 
 var sess session.Session
 
+// extraAPI collects functions registered by other files (init runs before main).
+var extraAPI = map[string]any{}
+
 func main() {
 	api := map[string]any{
 		"generateMnemonic":    wrap(generateMnemonic),
@@ -48,6 +51,9 @@ func main() {
 		"importedAccounts":    wrap(importedAccounts),
 		"signingHash":         wrap(signingHash),
 		"assembleTransaction": wrap(assembleTransaction),
+	}
+	for k, v := range extraAPI {
+		api[k] = v
 	}
 	js.Global().Set("pqwallet", js.ValueOf(api))
 	if cb := js.Global().Get("__pqwalletReady"); cb.Type() == js.TypeFunction {

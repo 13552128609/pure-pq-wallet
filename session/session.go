@@ -10,6 +10,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/wanchain/pure-pq-chain/crypto/pq"
+	"github.com/wanchain/pure-pq-wallet/airgap"
 	"github.com/wanchain/pure-pq-wallet/bip39"
 	"github.com/wanchain/pure-pq-wallet/pqhd"
 	"github.com/wanchain/pure-pq-wallet/pqmsg"
@@ -359,4 +360,26 @@ func (s *Session) SignMessage(chain uint64, ref Ref, msg [32]byte) (*pq.PrivateK
 	}
 	sig, err := k.Sign(pqmsg.DomainEVM, msg[:])
 	return k, sig, err
+}
+
+// ---- offline signer side of the air-gap protocol (signer/ page) ----
+
+// ExportAirgapAccounts returns the pairing payload for accounts [from, from+count).
+func (s *Session) ExportAirgapAccounts(device string, chainID uint64, from, count uint32) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.seed == nil {
+		return nil, ErrLocked
+	}
+	return airgap.ExportAccounts(s.seed, device, chainID, pq.Default, from, count)
+}
+
+// SignAirgap signs a parsed request with the key at its path.
+func (s *Session) SignAirgap(r *airgap.Request) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.seed == nil {
+		return nil, ErrLocked
+	}
+	return airgap.Sign(s.seed, r)
 }

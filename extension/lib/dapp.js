@@ -181,7 +181,26 @@ export function installDapp(w) {
       to: to ?? "", value, data,
     };
     rec.view.tx = describeTx(rec.tx, rec.account.address);
+    if (rec.account.type === "qr") {
+      // Offline signer: show the request as an animated QR instead of signing here.
+      const q = await w.core("airgapTxRequest", { account: rec.account, origin: rec.origin, tx: rec.tx });
+      setQR(rec, q);
+      return;
+    }
     startPresign(rec);
+  }
+
+  function setQR(rec, q) {
+    rec.qr = { id: q.id, parts: q.parts, decoder: null };
+    rec.view.qrParts = q.parts;
+    rec.view.qrDevice = rec.account?.device ?? null;
+    rec.signState = "qr";
+    rec.signStart = Date.now();
+  }
+
+  async function buildMsgQR(rec, acc) {
+    if (acc.type !== "qr" || rec.qr) return;
+    setQR(rec, await w.core("airgapMsgRequest", { account: acc, origin: rec.origin, msgKind: rec.view.msgKind, message: rec.view.message }));
   }
 
   function startPresign(rec) {
@@ -238,7 +257,7 @@ export function installDapp(w) {
         rec.view.selected = (await w.store.get("selected")).selected;
       }
       return { id: rec.id, kind: rec.kind, origin: rec.origin, unlocked, view: rec.view,
-        sign: { state: rec.signState ?? null, ms: rec.signMs ?? null, error: rec.signError ?? null } };
+        sign: { state: rec.signState ?? null, ms: rec.signMs ?? null, error: rec.signError ?? null, progress: rec.qr?.progress ?? null } };
     },
 
     async unlockPending({ id, password }) {
@@ -249,7 +268,12 @@ export function installDapp(w) {
         rec.account = rec.origin === INTERNAL_ORIGIN ? rec.account : await requireAccount(rec.origin, rec.from);
         if (!rec.tx) await prepareTx(rec); else { rec.presign = null; startPresign(rec); }
       }
-      if (rec.kind === "message") rec.view.from = (await requireAccount(rec.origin, rec.view.from ?? undefined)).address;
+      if (rec.kind === "message") {
+        const acc = await requireAccount(rec.origin, rec.view.from ?? undefined);
+        rec.view.from = acc.address;
+        rec.qrAccount = acc;
+        await buildMsgQR(rec, acc);
+      }
       notifyAll();
       return true;
     },
@@ -271,6 +295,35 @@ export function installDapp(w) {
     },
 
     async lastPresign() { return lastPresign; },
+
+    // qrSubmit({id, part}): one scanned or pasted frame of the signer's answer.
+    async qrSubmit({ id, part }) {
+      const rec = pending.get(Number(id));
+      if (!rec || !rec.qr) throw new Error("该请求不需要二维码签名");
+      if (rec.signState === "done") return { done: true };
+      rec.qr.decoder ??= await w.core("urDecoderNew", { type: "pq-signature" });
+      const r = await w.core("urReceive", { id: rec.qr.decoder, part });
+      rec.qr.progress = [r.solved, r.total];
+      if (!r.done) return { done: false, solved: r.solved, total: r.total };
+      rec.qr.decoder = null;
+      try {
+        if (rec.kind === "message") {
+          rec.qrResult = await w.core("airgapAssembleMsg", { account: rec.qrAccount, msgKind: rec.view.msgKind,
+            message: rec.view.message, id: rec.qr.id, payload: r.payload });
+        } else {
+          // Verifies the signature against the transaction shown in the window.
+          const signed = await w.core("airgapAssembleTx", { account: rec.account, tx: rec.tx, id: rec.qr.id, payload: r.payload });
+          rec.presign = Promise.resolve(signed);
+        }
+      } catch (e) {
+        rec.signState = "error";
+        rec.signError = e.message;
+        throw e;
+      }
+      rec.signState = "done";
+      rec.signMs = Date.now() - rec.signStart;
+      return { done: true };
+    },
 
     async connectedSites() {
       const perms = await getPerms();
@@ -294,7 +347,8 @@ export function installDapp(w) {
       view: { network: { name: network.name, chainId: network.chainId } } };
     if (account) rec.prepare = () => prepareTx(rec);
     rec.onApprove = async () => {
-      if (!rec.tx || !rec.presign) fail(ERR.internal("钱包仍处于锁定状态"));
+      if (!rec.tx) fail(ERR.internal("钱包仍处于锁定状态"));
+      if (!rec.presign) fail(ERR.internal(rec.qr ? "尚未收到二维码签名器的签名" : "钱包仍处于锁定状态"));
       // The transaction was signed for rec.tx.chainId: only broadcast to that chain.
       const cur = await w.getNetwork();
       if (cur.chainId !== Number(rec.tx.chainId)) fail(ERR.invalid("确认期间网络已切换，交易未发送"));
@@ -387,18 +441,24 @@ export function installDapp(w) {
         if (kind === "hash" && !/^0x[0-9a-fA-F]{64}$/.test(message)) fail(ERR.invalid("hash 必须是 32 字节十六进制"));
         if (kind !== "text" && kind !== "hash") fail(ERR.invalid("kind 只能是 text 或 hash"));
         if (message.length > 64 * 1024) fail(ERR.invalid("消息过长"));
-        let signer = null;
+        let signerAcc = null;
         if (!(await w.isUnlocked())) { if (!(await getPerms())[origin]) fail(ERR.unauthorized()); }
-        else signer = (await requireAccount(origin, from)).address;
+        else signerAcc = await requireAccount(origin, from);
+        const signer = signerAcc?.address ?? null;
         const network = await w.getNetwork();
         const rec = {
           id: nextId++, kind: "message", origin, port,
           view: { message, msgKind: kind, from: signer ?? from ?? null, network: { name: network.name, chainId: network.chainId } },
           onApprove: async () => {
             const acc = await requireAccount(origin, rec.view.from ?? from);
+            if (acc.type === "qr") {
+              if (!rec.qrResult) fail(ERR.internal("尚未收到二维码签名器的签名"));
+              return rec.qrResult;
+            }
             return w.core("signMessage", { chainId: network.chainId ?? 0, account: w.refOf(acc), kind, message });
           },
         };
+        if (signerAcc?.type === "qr") { rec.qrAccount = signerAcc; rec.prepare = () => buildMsgQR(rec, signerAcc); }
         return confirm(rec);
       }
 

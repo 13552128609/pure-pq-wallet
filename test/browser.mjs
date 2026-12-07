@@ -32,9 +32,14 @@ async function launchChromeDriver({ headless = process.env.HEADFUL !== "1" } = {
     };
     return { id: targetId, sessionId, evaluate };
   }
-  async function waitLoaded(p) {
-    for (let i = 0; i < 100; i++) {
-      try { if (await p.evaluate("document.readyState") === "complete") return p; } catch { /* navigating */ }
+  // A new target starts as about:blank, which is already "complete": wait for
+  // the requested URL to be the one that finished loading.
+  async function waitLoaded(p, url = null) {
+    for (let i = 0; i < 150; i++) {
+      try {
+        const st = await p.evaluate("[document.readyState, location.href]");
+        if (st[0] === "complete" && (!url || url === "about:blank" || st[1] !== "about:blank")) return p;
+      } catch { /* navigating */ }
       await sleep(100);
     }
     return p;
@@ -51,7 +56,7 @@ async function launchChromeDriver({ headless = process.env.HEADFUL !== "1" } = {
     async openPage(url) {
       const { targetId } = await c.send("Target.createTarget", { url });
       seen.add(targetId);
-      return waitLoaded(await attach(targetId));
+      return waitLoaded(await attach(targetId), url);
     },
     async waitForPage(urlPart, timeoutMs = 20000) {
       for (let t = 0; t < timeoutMs; t += 100) {
@@ -126,9 +131,13 @@ async function launchFirefox({ headless = process.env.HEADFUL !== "1", port = Nu
     });
     return { id: handle, evaluate };
   }
-  async function waitLoaded(p) {
-    for (let i = 0; i < 100; i++) {
-      try { if (await p.evaluate("document.readyState") === "complete") return p; } catch { /* loading */ }
+  // New tabs start as about:blank (already "complete"): wait for the real page.
+  async function waitLoaded(p, url = null) {
+    for (let i = 0; i < 150; i++) {
+      try {
+        const st = await p.evaluate("[document.readyState, location.href]");
+        if (st[0] === "complete" && (!url || st[1] !== "about:blank")) return p;
+      } catch { /* loading */ }
       await sleep(100);
     }
     return p;
@@ -166,7 +175,7 @@ async function launchFirefox({ headless = process.env.HEADFUL !== "1", port = Nu
       await use(handle);
       await wd("POST", S("/url"), { url });
       return handle;
-    }).then((h) => waitLoaded(pageFor(h))),
+    }).then((h) => waitLoaded(pageFor(h), url)),
     async waitForPage(urlPart, timeoutMs = 20000) {
       for (let t = 0; t < timeoutMs; t += 150) {
         const found = await serial(async () => {

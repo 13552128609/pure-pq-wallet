@@ -106,6 +106,7 @@ $("unlock-password").onkeydown = (e) => { if (e.key === "Enter") $("btn-unlock")
 for (const b of document.querySelectorAll("[data-tab]")) {
   b.onclick = () => {
     setTab("tab", b.dataset.tab);
+    status("");
     for (const t of ["accounts", "send", "network", "settings"]) $("t-" + t).hidden = t !== b.dataset.tab;
   };
 }
@@ -149,8 +150,13 @@ function renderAccounts() {
     main.append(bal);
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.textContent = a.type === "imported" ? "导入" : `#${a.index}`;
+    tag.textContent = a.type === "imported" ? "导入" : a.type === "qr" ? `二维码 #${a.index}` : `#${a.index}`;
     row.append(main, tag);
+    if (a.type === "qr") {
+      const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
+      del.onclick = (e) => { e.stopPropagation(); busy(del, "", async () => { await call("removeQRAccount", { address: a.address }); await render(); }); };
+      row.append(del);
+    }
     if (a.type === "imported") {
       const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
       del.onclick = (e) => {
@@ -265,6 +271,8 @@ $("btn-export").onclick = () => busy($("btn-export"), "导出中（Argon2id）�
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   status("已生成 keystore 文件");
 });
+
+$("btn-pair").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("pair.html") });
 
 $("btn-lock").onclick = () => busy($("btn-lock"), "", async () => { await call("lock"); await render(); });
 

@@ -18,12 +18,27 @@
 
 <section id="body"></section>
 
+<section id="qr" hidden>
+  <h2>用二维码签名器签名</h2>
+  <p class="muted">1. 用签名器扫描下面的动态二维码（<span id="qr-frame"></span>）。核对签名器上显示的内容后在签名器上确认。</p>
+  <canvas id="qr-canvas" class="qr"></canvas>
+  <details><summary>以文本形式复制请求</summary><textarea id="qr-request" rows="3" readonly spellcheck="false"></textarea></details>
+  <p class="muted">2. 扫描签名器显示的签名二维码，或粘贴签名文本（每行一段）。</p>
+  <button id="btn-scan" class="secondary">用摄像头扫描签名</button>
+  <video id="qr-video" hidden muted></video>
+  <textarea id="qr-answer" rows="3" spellcheck="false" placeholder="UR:PQ-SIGNATURE/…"></textarea>
+  <button id="btn-paste" class="secondary">提交签名文本</button>
+  <p id="qr-progress" class="muted" aria-live="polite"></p>
+</section>
+
 <p id="sign" class="muted" aria-live="polite"></p>
 <div class="actions">
   <button id="btn-reject" class="secondary">拒绝</button>
   <button id="btn-approve">确认</button>
 </div>
 <pre id="status" aria-live="polite"></pre>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
 <script src="confirm.js" type="module"></script>
 </body>
 </html>

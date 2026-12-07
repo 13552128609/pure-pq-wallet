@@ -1,3 +1,4 @@
+[hidden] { display: none !important; } /* an element's own display rule must not show it */
 :root { color-scheme: light dark; --fg: #1b1b1f; --bg: #ffffff; --muted: #6b6b76; --accent: #2f5bd3; --line: #d9d9e0; }
 @media (prefers-color-scheme: dark) { :root { --fg: #ececf1; --bg: #17171c; --muted: #9a9aa6; --accent: #7d9bff; --line: #34343d; } }
 *, *::before, *::after { box-sizing: border-box; }

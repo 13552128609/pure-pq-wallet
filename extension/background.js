@@ -46,9 +46,15 @@ async function setHD(chainId, list) {
 async function getImported() {
   return (await store.get("imported")).imported ?? [];
 }
+// Accounts of an offline QR signer, per chain: { [chainId]: [Account & {type: "qr"}] }
+async function getQR(chainId) {
+  const { qrAccounts } = await store.get("qrAccounts");
+  return (qrAccounts ?? {})[chainId] ?? [];
+}
 async function allAccounts(network) {
   const hd = network.chainId ? await getHD(network.chainId) : [];
-  return [...hd, ...(await getImported())];
+  const qr = network.chainId ? await getQR(network.chainId) : [];
+  return [...hd, ...(await getImported()), ...qr];
 }
 
 // ----------------------------------------------------------- signing core --
@@ -230,6 +236,7 @@ async function ensureHD(network) {
 }
 
 function refOf(acc) {
+  if (acc.type === "qr") throw new Error("二维码签名器账户的私钥不在本钱包中");
   return acc.type === "imported"
     ? { type: "imported", address: acc.address }
     : { type: "hd", alg: acc.alg, index: acc.index };
@@ -302,7 +309,7 @@ const actions = {
     const vault = await vaultOrThrow();
     await core("revealMnemonic", { vault, password }); // proves the password
     await lock();
-    await chrome.storage.local.remove(["vault", "restored", "accounts", "imported", "selected", "permissions"]);
+    await chrome.storage.local.remove(["vault", "restored", "accounts", "imported", "selected", "permissions", "qrAccounts"]);
     return true;
   },
 
@@ -444,6 +451,40 @@ const actions = {
 
   async getReceipt({ hash }) { return rpc("eth_getTransactionReceipt", [hash]); },
 
+  // ---- offline QR signer (M5) ----
+
+  // Incremental UR decoding for scanned / pasted frames: urStart -> urPart...
+  async urStart({ type }) { return core("urDecoderNew", { type }); },
+  async urPart({ id, part }) { return core("urReceive", { id, part }); },
+
+  // pairAirgap({payload}): accounts exported by the signer (ur:pq-accounts).
+  async pairAirgap({ payload }) {
+    await requireUnlocked();
+    const r = await core("airgapParseAccounts", { payload });
+    const { qrAccounts } = await store.get("qrAccounts");
+    const all = qrAccounts ?? {};
+    let added = 0;
+    for (const a of r.accounts) {
+      const list = all[a.chainId] ?? [];
+      if (!list.some((b) => b.address === a.address)) {
+        list.push({ ...a, type: "qr", fingerprint: r.fingerprint, device: r.device });
+        added++;
+      }
+      list.sort((x, y) => x.index - y.index);
+      all[a.chainId] = list;
+    }
+    await store.set({ qrAccounts: all });
+    return { added, device: r.device, fingerprint: r.fingerprint, chains: [...new Set(r.accounts.map((a) => a.chainId))] };
+  },
+
+  async removeQRAccount({ address }) {
+    const { qrAccounts } = await store.get("qrAccounts");
+    const all = qrAccounts ?? {};
+    for (const k of Object.keys(all)) all[k] = all[k].filter((a) => a.address.toLowerCase() !== address.toLowerCase());
+    await store.set({ qrAccounts: all });
+    return true;
+  },
+
   async coreInfo() { return core("ping"); },
 };
 
@@ -459,7 +500,7 @@ Object.assign(actions, dapp.confirmActions);
 
 // Actions after which connected sites may see different accounts or chain.
 const STATE_CHANGING = new Set(["unlock", "lock", "createVault", "resetWallet", "selectAccount", "addAccount",
-  "switchNetwork", "addNetwork", "removeNetwork", "importKeystore", "removeImported"]);
+  "switchNetwork", "addNetwork", "removeNetwork", "importKeystore", "removeImported", "pairAirgap", "removeQRAccount"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "background") return false;

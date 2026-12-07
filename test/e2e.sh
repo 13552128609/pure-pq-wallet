@@ -54,7 +54,8 @@ for name in abandon-128s-acct0 abandon-128s-acct2; do
   say "fund $name $ACCT"
   PQ_PASSWORD=$(cat "$D/password.txt") "$WORK/bin/pqwallet" transfer --rpc "$RPC" --key "$KS" --to "$ACCT" --value 1000 --wait
 done
-export PQ_KEYSTORE=$KS PQ_KEYSTORE_PASSWORD_FILE=$D/password.txt PQ_CLI=$WORK/bin/pqwallet
+(cd "$ROOT" && go build -o "$WORK/bin/pqsigner" ./cmd/pqsigner)
+export PQ_KEYSTORE=$KS PQ_KEYSTORE_PASSWORD_FILE=$D/password.txt PQ_CLI=$WORK/bin/pqwallet PQ_SIGNER=$WORK/bin/pqsigner
 
 # Contracts for the DApp test (artifacts from the chain repo): an ERC-20 with
 # tokens for account #0, and PQVerifyDemo (calls the 0x…0901 precompile).
@@ -74,6 +75,8 @@ for B in ${BROWSERS:-chrome firefox}; do
   BROWSER=$B PQ_RPC=$RPC node "$ROOT/test/e2e_wallet.mjs" || rc=1
   say "== [$B] DApp end-to-end (provider, confirmation window, pre-signing) =="
   BROWSER=$B PQ_RPC=$RPC node "$ROOT/test/e2e_dapp.mjs" || rc=1
+  say "== [$B] offline QR signer (M5) =="
+  BROWSER=$B PQ_RPC=$RPC node "$ROOT/test/e2e_airgap.mjs" || rc=1
   if [ "${SKIP_IDLE:-0}" != 1 ]; then
     say "== [$B] stays unlocked while idle (75 s) =="
     BROWSER=$B node "$ROOT/test/e2e_idle.mjs" || rc=1
@@ -84,6 +87,10 @@ PQ_RPC=$RPC node "$ROOT/test/ethers_compat.mjs" || rc=1
 if [ "${SHOTS:-0}" = 1 ]; then
   say "== screenshots -> $WORK/shots =="
   PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC SHOTS_DIR=$WORK/shots node "$ROOT/test/screenshots.mjs" || rc=1
+fi
+if [ "${MANUAL:-0}" = 1 ]; then
+  say "== screenshots for docs/使用手册.md -> docs/img/manual =="
+  CHROME_LANG=zh-CN PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC PQ_KEYSTORE_PASSWORD=$(cat "$D/password.txt") node "$ROOT/test/manual_shots.mjs" || rc=1
 fi
 [ $rc -eq 0 ] && say "RESULT: e2e PASSED" || say "RESULT: e2e FAILED"
 exit $rc

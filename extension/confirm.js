@@ -1,6 +1,8 @@
 // Confirmation window for DApp requests. Shows exactly what will be signed;
 // for transactions the signature is computed in the background while the user
 // reads (pre-signing) and is discarded on reject.
+import { animateQR, startScanner } from "./lib/qr.js";
+
 const $ = (id) => document.getElementById(id);
 const id = new URLSearchParams(location.search).get("id");
 let req = null;
@@ -31,6 +33,49 @@ function dl(rows) {
 }
 function warn(text) { return Object.assign(document.createElement("div"), { className: "warn", textContent: text }); }
 
+// ---- offline QR signer ----
+let anim = null;
+let stopScan = null;
+let qrShown = null;
+
+function renderQR() {
+  const parts = req.view.qrParts;
+  $("qr").hidden = !parts;
+  if (!parts || qrShown === parts) return;
+  qrShown = parts;
+  anim?.stop();
+  anim = animateQR($("qr-canvas"), parts, { fps: 5, onFrame: (i, n) => { $("qr-frame").textContent = `第 ${i + 1}/${parts.length} 帧`; } });
+  $("qr-request").value = parts.join("\n");
+}
+
+async function submitParts(lines) {
+  let r = null;
+  for (const line of lines.map((l) => l.trim()).filter(Boolean)) {
+    r = await call("qrSubmit", { id, part: line });
+    $("qr-progress").textContent = r.done ? "已收到完整签名，签名有效" : `已收到 ${r.solved}/${r.total} 段`;
+    if (r.done) break;
+  }
+  if (r?.done) { stopScan?.(); stopScan = null; $("qr-video").hidden = true; await refresh(); }
+  return r;
+}
+
+$("btn-paste").onclick = async () => {
+  try { await submitParts($("qr-answer").value.split(/\s+/)); $("qr-answer").value = ""; }
+  catch (e) { $("status").textContent = "错误：" + e.message; }
+};
+$("btn-scan").onclick = async () => {
+  if (stopScan) { stopScan(); stopScan = null; $("qr-video").hidden = true; return; }
+  try {
+    $("qr-video").hidden = false;
+    stopScan = await startScanner($("qr-video"), (text) => {
+      if (/^ur:pq-signature\//i.test(text)) submitParts([text]).catch((e) => { $("status").textContent = "错误：" + e.message; });
+    });
+  } catch (e) {
+    $("qr-video").hidden = true;
+    $("status").textContent = "无法打开摄像头：" + e.message + "。可以改用粘贴签名文本。";
+  }
+};
+
 function render() {
   $("kind").textContent = KIND[req.kind] ?? req.kind;
   $("origin").textContent = req.origin;
@@ -59,7 +104,7 @@ function render() {
       body.append(dl([
         ["网络", `${v.network.name}（chainId ${v.network.chainId}）`],
         ["发送方", t.from],
-        [t.create ? "操作" : "接收方", t.create ? "部署新合约" : t.to],
+        [t.create ? "操作" : t.dataBytes ? "合约" : "接收方", t.create ? "部署新合约" : t.to],
         ["金额", coin(t.value)],
         ["调用", t.call ?? (t.dataBytes ? `${t.selector ?? ""}（${t.dataBytes} 字节数据）` : null)],
         ...(t.args ?? []),
@@ -87,11 +132,13 @@ function render() {
     body.append(dl([["名称", v.name], ["chainId", String(v.chainId)], ["RPC", v.rpcUrl]]));
     body.append(warn("钱包会先连接该节点，确认它是 PQ-Chain 且 chainId 一致后才添加。只添加你信任的节点。"));
   }
+  renderQR();
   const s = req.sign;
-  $("sign").textContent = s.state === "signing" ? "正在后台预签名…（可以先阅读交易内容）"
+  $("sign").textContent = s.state === "qr" ? "等待二维码签名器的签名" + (s.progress ? `（${s.progress[0]}/${s.progress[1]} 段）` : "")
+    : s.state === "signing" ? "正在后台预签名…（可以先阅读交易内容）"
     : s.state === "done" ? `签名已就绪（${s.ms} ms），确认后立即发送`
     : s.state === "error" ? "签名失败：" + s.error : "";
-  $("btn-approve").disabled = submitted || !req.unlocked;
+  $("btn-approve").disabled = submitted || !req.unlocked || (req.view.qrParts && s.state !== "done");
   $("btn-reject").disabled = submitted;
 }
 

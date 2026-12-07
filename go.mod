@@ -4,6 +4,7 @@ go 1.25.5
 
 require (
 	github.com/ethereum/go-ethereum v1.17.11
+	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/wanchain/pure-pq-chain v0.0.0
 	golang.org/x/crypto v0.55.0
 	golang.org/x/text v0.41.0
@@ -27,6 +28,7 @@ require (
 	github.com/minio/sha256-simd v1.0.0 // indirect
 	github.com/mitchellh/mapstructure v1.4.1 // indirect
 	github.com/supranational/blst v0.3.16 // indirect
+	github.com/x448/float16 v0.8.4 // indirect
 	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect

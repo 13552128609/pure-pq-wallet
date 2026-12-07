@@ -41,7 +41,7 @@ async function confirmWindow({ approve = true, waitMs = 0, password = null, expe
   if (expectKind && view.kind !== expectKind) throw new Error(`expected ${expectKind}, got ${view.kind}`);
   if (password) {
     await ev(`(document.getElementById('password').value = ${JSON.stringify(password)}, document.getElementById('btn-unlock').click(), 1)`);
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 300; i++) { // unlock (Argon2id 64 MiB) + preparing the tx can take seconds under load
       const done = await ev("document.getElementById('unlock').hidden && !/解锁后|正在准备/.test(document.getElementById('body').innerText)");
       if (done) break;
       await sleep(100);
@@ -73,6 +73,7 @@ try {
 
   const page = await browser.openPage(`http://127.0.0.1:${DAPP_PORT}/`);
   const dapp = page.evaluate;
+  for (let i = 0; i < 100; i++) { if (await dapp("typeof window.app === 'object'")) break; await sleep(100); }
   // run(expr) starts a promise in the page without blocking; result(name) awaits it.
   const run = (name, expr) => dapp(`(window.${name} = (${expr}).then(v => ({ ok: v }), e => ({ err: { message: e.message, code: e.code, shortMessage: e.shortMessage, info: e.info?.error ?? e.error ?? null } })), 1)`);
   const result = (name) => dapp(`window.${name}`);

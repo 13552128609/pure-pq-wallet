@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PQ Wallet · 连接二维码签名器</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="confirm.css">
+<style>body { width: auto; max-width: 480px; margin: 0 auto; }</style>
+</head>
+<body>
+<header><strong>PQ Wallet</strong> <span class="muted">连接二维码签名器</span></header>
+<p>在离线签名器上选择“导出账户”，然后扫描它显示的二维码，或粘贴导出的文本。钱包只会收到账户的公钥和派生路径，私钥始终留在签名器中。</p>
+<button id="btn-scan">用摄像头扫描</button>
+<video id="video" hidden muted></video>
+<textarea id="text" rows="4" spellcheck="false" placeholder="UR:PQ-ACCOUNTS/…"></textarea>
+<button id="btn-paste" class="secondary">提交文本</button>
+<pre id="status" aria-live="polite"></pre>
+<div id="result"></div>
+<script src="vendor/jsQR.js"></script>
+<script src="pair.js" type="module"></script>
+</body>
+</html>

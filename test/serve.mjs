@@ -3,10 +3,12 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json",
+  ".css": "text/css; charset=utf-8", ".wasm": "application/wasm" };
 
 export function serveDapp({ root, ethersFile, port }) {
-  const routes = [["/sdk/", join(root, "sdk")], ["/", join(root, "examples/dapp")]];
+  const routes = [["/sdk/", join(root, "sdk")], ["/signer/", join(root, "signer")], ["/extension/", join(root, "extension")],
+    ["/", join(root, "examples/dapp")]];
   const server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, "http://x").pathname);

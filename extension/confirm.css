@@ -7,3 +7,6 @@ dd { margin: 0; word-break: break-all; }
 .msg { white-space: pre-wrap; word-break: break-word; border: 1px solid var(--line); border-radius: 6px; padding: 8px; max-height: 220px; overflow: auto; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .acct-opt { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; word-break: break-all; font-family: ui-monospace, monospace; font-size: 12px; }
+canvas.qr { display: block; margin: 8px auto; width: 300px; max-width: 100%; image-rendering: pixelated; background: #fff; }
+video { display: block; width: 100%; margin: 8px 0; border-radius: 6px; }
+textarea { font-family: ui-monospace, monospace; font-size: 11px; }

@@ -2,12 +2,14 @@
 
 PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本仓库存放钱包的全部代码和文档。
 
+- **使用手册（带截图）：[docs/使用手册.md](docs/使用手册.md)**
 - 设计方案：[docs/design.md](docs/design.md)（在线版含架构图和里程碑图：https://claude.ai/artifact/8REYroomYEFWEB4nKKAqcT）
 - PQHD v1 派生规范：[docs/pqhd-v1.md](docs/pqhd-v1.md)
 - 组件之间的关系：[docs/组件之间的关系.md](docs/组件之间的关系.md)
 - M1 结果与实测数据：[docs/m1.md](docs/m1.md)
 - M2 结果：[docs/m2.md](docs/m2.md)
 - M3 结果（DApp 接口、预签名）：[docs/m3.md](docs/m3.md)
+- M5 结果（二维码离线签名器）：[docs/m5.md](docs/m5.md)
 - M4 结果（Firefox、安全评审、打包）：[docs/m4.md](docs/m4.md)、[安全评审](docs/security-review.md)、[内测安装说明](docs/install.md)
 - 链端仓库：`../pure-pq-chain`（共识、交易格式、`crypto/pq`、`cmd/pqwasm`）
 
@@ -19,6 +21,8 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - `sdk/pqbrowser.js`：DApp 用的浏览器 SDK（EIP-6963 发现、`PQBrowserSigner`）
 - `examples/dapp/`：示例 DApp
 - `pqmsg/`：PQ 消息签名格式
+- `ur/`、`airgap/`：二维码离线签名协议（BC-UR 喷泉码）
+- `cmd/pqsigner/`、`signer/`：命令行和网页离线签名器
 - `bip39/`：BIP39 英文助记词（官方测试向量）
 - `pqhd/`：PQHD v1 派生；`pqhd/testdata/pqhd-v1.json` 为测试向量
 - `cmd/pqhd-vectors/`：重新生成测试向量
@@ -33,7 +37,8 @@ go test ./...
 python3 -I scripts/check_pqhd_vectors.py
 scripts/build.sh      # 生成 extension/wasm/，之后在 chrome://extensions 加载 extension/
 scripts/package.sh    # 生成 dist/ 下的 Chrome、Firefox 内测安装包和 SHA256SUMS
-test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、空闲）+ ethers 兼容性；SHOTS=1 另存截图
+test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、离线签名器、空闲）+ ethers 兼容性
+                      # MANUAL=1 重新生成使用手册截图（docs/img/manual）
 ```
 
-状态：M0–M4 已完成（2026-12-07）。
+状态：M0–M5 已完成（2026-12-07）。
