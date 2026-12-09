@@ -6,17 +6,25 @@
 <title>PQ Wallet · 连接二维码签名器</title>
 <link rel="stylesheet" href="popup.css">
 <link rel="stylesheet" href="confirm.css">
-<style>body { width: auto; max-width: 480px; margin: 0 auto; }</style>
+<style>main.page, .topbar > * { max-width: 560px; margin-left: auto; margin-right: auto; }</style>
 </head>
-<body>
-<header><strong>PQ Wallet</strong> <span class="muted">连接二维码签名器</span></header>
-<p>在离线签名器上选择“导出账户”，然后扫描它显示的二维码，或粘贴导出的文本。钱包只会收到账户的公钥和派生路径，私钥始终留在签名器中。</p>
-<button id="btn-scan">用摄像头扫描</button>
-<video id="video" hidden muted></video>
-<textarea id="text" rows="4" spellcheck="false" placeholder="UR:PQ-ACCOUNTS/…"></textarea>
-<button id="btn-paste" class="secondary">提交文本</button>
-<pre id="status" aria-live="polite"></pre>
-<div id="result"></div>
+<body class="page-wide">
+<header class="topbar">
+  <div class="brand"><img src="icons/icon32.png" alt="">PQ Wallet</div>
+  <h1>连接二维码签名器</h1>
+  <p class="origin">私钥始终留在离线签名器中</p>
+</header>
+<main class="page">
+  <div class="card">
+    <p>在离线签名器上选择“导出账户”，然后扫描它显示的二维码，或粘贴导出的文本。钱包只会收到账户的公钥和派生路径，私钥始终留在签名器中。</p>
+    <button id="btn-scan" class="block">用摄像头扫描</button>
+    <video id="video" hidden muted></video>
+    <label>或粘贴导出的文本<textarea id="text" rows="4" spellcheck="false" placeholder="UR:PQ-ACCOUNTS/…"></textarea></label>
+    <button id="btn-paste" class="secondary block">提交文本</button>
+  </div>
+  <pre id="status" aria-live="polite"></pre>
+  <div id="result"></div>
+</main>
 <script src="vendor/jsQR.js"></script>
 <script src="pair.js" type="module"></script>
 </body>

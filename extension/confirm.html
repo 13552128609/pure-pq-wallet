@@ -7,20 +7,24 @@
 <link rel="stylesheet" href="popup.css">
 <link rel="stylesheet" href="confirm.css">
 </head>
-<body>
-<header><strong>PQ Wallet</strong> <span class="muted" id="kind"></span></header>
-<p class="origin">来自 <b id="origin"></b></p>
+<body class="confirm">
+<header class="topbar">
+  <div class="brand"><img src="icons/icon32.png" alt="">PQ Wallet</div>
+  <h1 id="kind"></h1>
+  <p class="origin">来自 <b id="origin"></b></p>
+</header>
+<main class="page">
 
-<section id="unlock" hidden>
+<section id="unlock" class="card" hidden>
   <p>钱包已锁定，请先解锁。</p>
   <label>密码<input id="password" type="password" autocomplete="current-password"></label>
   <button id="btn-unlock">解锁</button>
 </section>
 
-<section id="body"></section>
+<section id="body" class="card"></section>
 
-<section id="qr" hidden>
-  <h2>用二维码签名器签名</h2>
+<section id="qr" class="card" hidden>
+  <h3>用二维码签名器签名</h3>
   <p class="muted">1. 用签名器扫描下面的动态二维码（<span id="qr-frame"></span>）。核对签名器上显示的内容后在签名器上确认。</p>
   <canvas id="qr-canvas" class="qr"></canvas>
   <details><summary>以文本形式复制请求</summary><textarea id="qr-request" rows="3" readonly spellcheck="false"></textarea></details>
@@ -32,12 +36,15 @@
   <p id="qr-progress" class="muted" aria-live="polite"></p>
 </section>
 
-<p id="sign" class="muted" aria-live="polite"></p>
-<div class="actions">
-  <button id="btn-reject" class="secondary">拒绝</button>
-  <button id="btn-approve">确认</button>
-</div>
 <pre id="status" aria-live="polite"></pre>
+</main>
+<footer class="actions">
+  <p id="sign" class="muted" aria-live="polite"></p>
+  <div class="btn-row">
+    <button id="btn-reject" class="secondary">拒绝</button>
+    <button id="btn-approve">确认</button>
+  </div>
+</footer>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
 <script src="confirm.js" type="module"></script>

@@ -96,5 +96,11 @@ if [ "${MANUAL:-0}" = 1 ]; then
   say "== screenshots for docs/使用手册.md -> docs/img/manual =="
   CHROME_LANG=zh-CN PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC PQ_KEYSTORE_PASSWORD=$(cat "$D/password.txt") node "$ROOT/test/manual_shots.mjs" || rc=1
 fi
+# MANUAL_DARK=dir: the same screenshots in dark mode, for review only (not in docs).
+if [ -n "${MANUAL_DARK:-}" ]; then
+  say "== dark-mode screenshots -> $MANUAL_DARK =="
+  mkdir -p "$MANUAL_DARK"
+  MANUAL_SCHEME=dark MANUAL_DIR=$MANUAL_DARK CHROME_LANG=zh-CN PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC PQ_KEYSTORE_PASSWORD=$(cat "$D/password.txt") node "$ROOT/test/manual_shots.mjs" || rc=1
+fi
 [ $rc -eq 0 ] && say "RESULT: e2e PASSED" || say "RESULT: e2e FAILED"
 exit $rc

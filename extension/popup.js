@@ -2,6 +2,7 @@
 // mnemonic appears here only while the user creates a wallet or explicitly
 // reveals it for backup.
 import { parseRpcUrl } from "./lib/rpcurl.js";
+import { drawQR } from "./lib/qr.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -12,7 +13,7 @@ async function call(type, params) {
   return r.ok;
 }
 
-function status(text) { $("status").textContent = text; }
+function status(text) { $("status").textContent = text; $("status").classList.toggle("error", /^错误/.test(text)); }
 
 async function busy(btn, label, fn) {
   btn.disabled = true;
@@ -109,7 +110,8 @@ for (const b of document.querySelectorAll("[data-tab]")) {
   b.onclick = () => {
     setTab("tab", b.dataset.tab);
     status("");
-    for (const t of ["accounts", "send", "network", "settings"]) $("t-" + t).hidden = t !== b.dataset.tab;
+    for (const t of ["accounts", "send", "receive", "network", "settings"]) $("t-" + t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === "receive") renderReceive();
   };
 }
 
@@ -128,9 +130,52 @@ async function render() {
   renderAccounts();
   renderNetworks();
   renderSites();
+  renderDash();
+}
+
+function accountName(a) {
+  return a.type === "imported" ? "导入账户" : a.type === "qr" ? `二维码账户 #${a.index}` : a.type === "native" ? `本机助手 #${a.index}` : `账户 #${a.index}`;
+}
+
+// A small deterministic avatar: two hues taken from the address bytes.
+function avatar(address) {
+  const h1 = parseInt(address.slice(2, 6), 16) % 360, h2 = parseInt(address.slice(-4), 16) % 360;
+  const el = document.createElement("span");
+  el.className = "avatar";
+  el.style.background = `linear-gradient(135deg, hsl(${h1} 70% 62%), hsl(${h2} 65% 48%))`;
+  return el;
+}
+
+function renderDash() {
   const cur = state.accounts.find((a) => a.address === state.selected);
   $("send-from").textContent = cur ? short(cur.address) : "（请先连接网络）";
+  $("cur-name").textContent = cur ? accountName(cur) + " · " : "";
+  $("cur-addr").textContent = cur ? short(cur.address) : "尚未连接网络";
+  $("btn-copy-cur").hidden = !cur;
+  $("cur-balance").textContent = "—";
+  if (cur) {
+    call("getBalance", { address: cur.address }).then((b) => {
+      $("cur-balance").replaceChildren(formatCoin(b), Object.assign(document.createElement("small"), { textContent: "PQC" }));
+    }, () => {});
+  }
+  if (!$("t-receive").hidden) renderReceive();
 }
+
+function renderReceive() {
+  const addr = state?.selected;
+  $("receive-addr").textContent = addr ?? "尚未连接网络";
+  $("btn-copy-receive").disabled = !addr;
+  $("receive-qr").hidden = !addr;
+  if (addr) drawQR($("receive-qr"), addr, { size: 180 });
+  $("receive-net").textContent = state?.network?.chainId
+    ? `只用于接收 ${state.network.name}（chainId ${state.network.chainId}）上的 PQC 和代币。` : "";
+}
+
+function copyAddress(address) {
+  copyText(address).then(() => status(`已复制地址 ${address}`), (err) => status("错误：复制失败：" + err.message));
+}
+$("btn-copy-cur").onclick = () => state?.selected && copyAddress(state.selected);
+$("btn-copy-receive").onclick = () => state?.selected && copyAddress(state.selected);
 
 // navigator.clipboard needs a focused page and a user gesture (both true for a
 // click in the popup); execCommand is the fallback for browsers that refuse it.
@@ -152,22 +197,24 @@ function renderAccounts() {
   }
   box.replaceChildren(...state.accounts.map((a) => {
     const row = document.createElement("div");
-    row.className = "row acct";
+    row.className = "row acct" + (a.address === state.selected ? " sel" : "");
+    row.title = `${a.address}\n${a.path ?? "导入的 keystore 账户"}`;
     const main = document.createElement("div");
     main.className = "grow";
-    const addr = Object.assign(document.createElement("span"), { className: "addr", textContent: short(a.address) });
-    main.append(a.address === state.selected ? "● " : "○ ", addr);
-    row.title = `${a.address}\n${a.path ?? "导入的 keystore 账户"}`;
-    const bal = document.createElement("div");
-    bal.className = "muted";
-    call("getBalance", { address: a.address }).then((b) => { bal.textContent = `${formatCoin(b)} PQC`; }, () => {});
-    main.append(bal);
-    const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = a.type === "imported" ? "导入" : a.type === "qr" ? `二维码 #${a.index}` : a.type === "native" ? `本机助手 #${a.index}` : `#${a.index}`;
-    const copy = Object.assign(document.createElement("button"), { className: "small secondary copy", textContent: "复制", title: "复制完整地址" });
-    copy.onclick = (e) => { e.stopPropagation(); copyText(a.address).then(() => status(`已复制地址 ${a.address}`), (err) => status("错误：复制失败：" + err.message)); };
-    row.append(main, tag, copy);
+    const name = Object.assign(document.createElement("div"), { className: "acct-name", textContent: accountName(a) });
+    const kind = { imported: "导入", qr: "二维码", native: "本机助手" }[a.type];
+    if (kind) name.append(Object.assign(document.createElement("span"), { className: "tag", textContent: kind }));
+    const addr = Object.assign(document.createElement("div"), { className: "addr", textContent: short(a.address) });
+    main.append(name, addr);
+    const bal = Object.assign(document.createElement("div"), { className: "bal", textContent: "…" });
+    call("getBalance", { address: a.address }).then((b) => { bal.textContent = `${formatCoin(b)} PQC`; }, () => { bal.textContent = ""; });
+    const copy = document.createElement("button");
+    copy.className = "icon copy";
+    copy.title = "复制地址";
+    copy.setAttribute("aria-label", "复制地址");
+    copy.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+    copy.onclick = (e) => { e.stopPropagation(); copyAddress(a.address); };
+    row.append(avatar(a.address), main, bal, copy);
     if (a.type === "qr" || a.type === "native") {
       const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
       del.onclick = (e) => { e.stopPropagation(); busy(del, "", async () => { await call("removeQRAccount", { address: a.address }); await render(); }); };
@@ -190,15 +237,15 @@ function renderAccounts() {
 function renderNetworks() {
   $("networks").replaceChildren(...state.networks.map((n) => {
     const row = document.createElement("div");
-    row.className = "row";
+    row.className = "row net" + (n.id === state.network.id ? " cur" : "");
     const main = document.createElement("div");
     main.className = "grow";
-    main.textContent = `${n.id === state.network.id ? "● " : "○ "}${n.name}`;
+    main.append(Object.assign(document.createElement("div"), { textContent: n.name }));
     const sub = document.createElement("div");
     sub.className = "muted";
     sub.textContent = n.chainId ? `chainId ${n.chainId} · ${n.rpcUrl}` : `${n.rpcUrl}（未连接）`;
     main.append(sub);
-    row.append(main);
+    row.append(Object.assign(document.createElement("span"), { className: "dot" }), main);
     if (state.networks.length > 1) {
       const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "删除" });
       del.onclick = () => busy(del, "", async () => { await call("removeNetwork", { id: n.id }); await render(); });
@@ -326,6 +373,7 @@ $("btn-native").onclick = () => busy($("btn-native"), "连接本机签名助手�
 $("btn-pair").onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL("pair.html") });
 
 $("btn-lock").onclick = () => busy($("btn-lock"), "", async () => { await call("lock"); await render(); });
+$("btn-lock-top").onclick = () => busy($("btn-lock-top"), "", async () => { await call("lock"); await render(); });
 
 $("btn-reset").onclick = () => busy($("btn-reset"), "删除中…", async () => {
   await call("resetWallet", { password: $("reset-password").value });

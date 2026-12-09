@@ -93,7 +93,9 @@ function render() {
         row.className = "acct-opt";
         const r = Object.assign(document.createElement("input"), { type: "radio", name: "acct", value: a.address, checked: a.address === chosen });
         r.onchange = () => { chosen = a.address; };
-        row.append(r, document.createTextNode(`${a.address}${a.type === "imported" ? "（导入）" : ` #${a.index}`}`));
+        const text = document.createElement("span");
+        text.append(Object.assign(document.createElement("span"), { className: "tag", textContent: a.type === "imported" ? "导入" : `#${a.index}` }), document.createElement("br"), a.address);
+        row.append(r, text);
         body.append(row);
       }
     }

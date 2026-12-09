@@ -28,7 +28,7 @@ const c = chrome;
 
 async function shot(sessionId, name, width = 360, height = 600, { full = false } = {}) {
   await c.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: false }, sessionId);
-  await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, sessionId);
+  await c.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: process.env.MANUAL_SCHEME ?? "light" }] }, sessionId);
   await sleep(400);
   let opts = { format: "png" };
   if (full) {
@@ -120,6 +120,9 @@ try {
   await p.evaluate("location.reload()").catch(() => {});
   await sleep(1500);
   await shot(p.sessionId, "09-two-accounts");
+  await e("(document.querySelector('[data-tab=receive]').click(), 1)");
+  await sleep(300);
+  await shot(p.sessionId, "28-receive");
 
   // 10-13: send a transaction from the popup
   await e("(document.querySelector('[data-tab=send]').click(), 1)");

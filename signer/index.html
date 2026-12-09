@@ -9,11 +9,16 @@
 <link rel="stylesheet" href="../extension/confirm.css">
 <link rel="stylesheet" href="signer.css">
 </head>
-<body>
-<header><strong>PQ 离线签名器</strong> <span class="muted" id="net-state"></span></header>
+<body class="page-wide">
+<header class="topbar">
+  <div class="brand">PQ 离线签名器</div>
+  <h1>离线签名</h1>
+  <p class="origin">网络状态：<b id="net-state"></b></p>
+</header>
+<main class="page">
 <p id="online-warning" class="warn" hidden>此设备当前联网。离线签名器应在从不联网的设备上使用（例如开启飞行模式的旧手机）。</p>
 
-<section id="v-setup" hidden>
+<section id="v-setup" class="card" hidden>
   <h2>创建或恢复</h2>
   <button id="btn-gen" class="secondary">生成 24 词助记词</button>
   <label>助记词<textarea id="mnemonic" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
@@ -23,12 +28,12 @@
   <button id="btn-create">保存</button>
 </section>
 
-<section id="v-locked" hidden>
+<section id="v-locked" class="card" hidden>
   <label>密码<input id="unlock-password" type="password" autocomplete="current-password"></label>
   <button id="btn-unlock">解锁</button>
 </section>
 
-<section id="v-main" hidden>
+<section id="v-main" class="card" hidden>
   <nav class="tabs">
     <button data-tab="sign" class="tab on">签名</button>
     <button data-tab="export" class="tab">导出账户</button>
@@ -68,6 +73,7 @@
 </section>
 
 <pre id="status" aria-live="polite"></pre>
+</main>
 <script src="../extension/vendor/qrcode.js"></script>
 <script src="../extension/vendor/jsQR.js"></script>
 <script src="signer.js" type="module"></script>

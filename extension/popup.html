@@ -6,112 +6,176 @@
 <title>PQ Wallet</title>
 <link rel="stylesheet" href="popup.css">
 </head>
-<body>
-<header>
-  <strong>PQ Wallet</strong>
-  <select id="net-select" aria-label="网络" hidden></select>
-</header>
+<body class="popup">
 
 <!-- create / restore -->
 <section id="v-setup" hidden>
-  <nav class="tabs"><button data-mode="new" class="tab on">新建钱包</button><button data-mode="restore" class="tab">恢复钱包</button></nav>
-  <div id="setup-new">
-    <button id="btn-gen">生成 24 词助记词</button>
-    <ol id="words" class="words"></ol>
-    <p class="muted">把助记词按顺序抄在纸上并离线保存。它是恢复钱包的唯一方式，任何人拿到它就能转走资产。</p>
-    <label id="confirm-label" hidden>请输入第 <b id="confirm-n"></b> 个词<input id="confirm-word" autocomplete="off" spellcheck="false"></label>
+  <div class="hero">
+    <img src="icons/icon128.png" alt="">
+    <h1>PQ Wallet</h1>
+    <p>抗量子钱包 · SLH-DSA 签名</p>
   </div>
-  <div id="setup-restore" hidden>
-    <label>助记词（12–24 个词）<textarea id="restore-mnemonic" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
+  <div class="page">
+    <div class="card">
+      <nav class="seg"><button data-mode="new" class="tab on">新建钱包</button><button data-mode="restore" class="tab">恢复钱包</button></nav>
+      <div id="setup-new">
+        <button id="btn-gen" class="secondary block">生成 24 词助记词</button>
+        <ol id="words" class="words"></ol>
+        <p class="note" style="margin-top:12px">把助记词按顺序抄在纸上并离线保存。它是恢复钱包的唯一方式，任何人拿到它就能转走资产。</p>
+        <label id="confirm-label" hidden>请输入第 <b id="confirm-n"></b> 个词<input id="confirm-word" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div id="setup-restore" hidden>
+        <label>助记词（12–24 个词）<textarea id="restore-mnemonic" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
+      </div>
+      <details><summary>高级：BIP39 口令</summary>
+        <label>口令（可选，丢失则无法恢复）<input id="passphrase" type="password" autocomplete="off"></label>
+      </details>
+      <label>解锁密码（至少 8 个字符）<input id="password" type="password" autocomplete="new-password"></label>
+      <label>再次输入密码<input id="password2" type="password" autocomplete="new-password"></label>
+      <button id="btn-create" class="block">创建钱包</button>
+    </div>
   </div>
-  <details><summary>高级：BIP39 口令</summary>
-    <label>口令（可选，丢失则无法恢复）<input id="passphrase" type="password" autocomplete="off"></label>
-  </details>
-  <label>解锁密码（至少 8 个字符）<input id="password" type="password" autocomplete="new-password"></label>
-  <label>再次输入密码<input id="password2" type="password" autocomplete="new-password"></label>
-  <button id="btn-create">创建钱包</button>
 </section>
 
 <!-- locked -->
 <section id="v-locked" hidden>
-  <h2>已锁定</h2>
-  <label>密码<input id="unlock-password" type="password" autocomplete="current-password"></label>
-  <button id="btn-unlock">解锁</button>
+  <div class="hero">
+    <img src="icons/icon128.png" alt="">
+    <h1>PQ Wallet</h1>
+    <p>钱包已锁定</p>
+  </div>
+  <div class="page">
+    <div class="card">
+      <label>密码<input id="unlock-password" type="password" autocomplete="current-password" placeholder="输入解锁密码"></label>
+      <button id="btn-unlock" class="block">解锁</button>
+    </div>
+  </div>
 </section>
 
 <!-- main -->
 <section id="v-main" hidden>
-  <nav class="tabs">
-    <button data-tab="accounts" class="tab on">账户</button>
-    <button data-tab="send" class="tab">转账</button>
-    <button data-tab="network" class="tab">网络</button>
-    <button data-tab="settings" class="tab">设置</button>
+  <div class="dash">
+    <div class="dash-top">
+      <span class="brand"><img src="icons/icon32.png" alt="">PQ Wallet</span>
+      <select id="net-select" aria-label="网络"></select>
+    </div>
+    <div class="who">
+      <span id="cur-name"></span><span id="cur-addr" class="addr"></span>
+      <button id="btn-copy-cur" class="icon" title="复制地址" aria-label="复制地址"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+    </div>
+    <div class="balance" id="cur-balance">—</div>
+  </div>
+
+  <nav class="actions-grid card">
+    <button data-tab="send"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>发送</button>
+    <button data-tab="receive"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17M15 17H7V9"/></svg></span>接收</button>
+    <button data-tab="accounts" class="on"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>账户</button>
+    <button data-tab="network"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.3 6.3 15.8M13 7.3l4.7 8.5M7.5 18h9"/></svg></span>网络</button>
+    <button data-tab="settings"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span>设置</button>
+    <button id="btn-lock-top"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>锁定</button>
   </nav>
 
-  <div id="t-accounts">
-    <div id="accounts"></div>
-    <button id="btn-add">添加账户</button>
-    <button id="btn-discover" class="secondary">扫描已用账户</button>
-  </div>
+  <div class="page">
+    <div id="t-accounts">
+      <div class="panel-title">账户</div>
+      <div class="card"><div id="accounts"></div></div>
+      <div class="btn-row">
+        <button id="btn-add">添加账户</button>
+        <button id="btn-discover" class="secondary">扫描已用账户</button>
+      </div>
+    </div>
 
-  <div id="t-send" hidden>
-    <p class="muted">从：<span id="send-from"></span></p>
-    <label>收款地址<input id="to" spellcheck="false" autocomplete="off"></label>
-    <label>金额（PQC）<input id="amount" inputmode="decimal" value="0"></label>
-    <button id="btn-send">签名并发送</button>
-  </div>
+    <div id="t-send" hidden>
+      <div class="panel-title">发送</div>
+      <div class="card">
+        <div class="row" style="padding-top:0"><span class="muted">从</span><span id="send-from" class="addr"></span></div>
+        <label>收款地址<input id="to" spellcheck="false" autocomplete="off" placeholder="0x…"></label>
+        <label>金额（PQC）<input id="amount" inputmode="decimal" value="0"></label>
+        <button id="btn-send" class="block">签名并发送</button>
+      </div>
+    </div>
 
-  <div id="t-network" hidden>
-    <div id="networks"></div>
-    <h2>添加网络</h2>
-    <label>名称<input id="net-name" autocomplete="off"></label>
-    <label>RPC 地址<input id="net-rpc" placeholder="http://127.0.0.1:8545" spellcheck="false"></label>
-    <button id="btn-net-add">连接并添加</button>
-  </div>
+    <div id="t-receive" hidden>
+      <div class="panel-title">接收</div>
+      <div class="card receive">
+        <canvas id="receive-qr" width="180" height="180"></canvas>
+        <span id="receive-addr" class="addr"></span>
+        <p class="muted" id="receive-net"></p>
+        <button id="btn-copy-receive" class="block">复制地址</button>
+      </div>
+    </div>
 
-  <div id="t-settings" hidden>
-    <h2>备份助记词</h2>
-    <label>密码<input id="reveal-password" type="password" autocomplete="current-password"></label>
-    <button id="btn-reveal" class="secondary">显示助记词</button>
-    <ol id="reveal-words" class="words"></ol>
+    <div id="t-network" hidden>
+      <div class="panel-title">网络</div>
+      <div class="card"><div id="networks"></div></div>
+      <div class="card">
+        <h3>添加网络</h3>
+        <label>名称<input id="net-name" autocomplete="off" placeholder="例如 PQ-Chain 测试网"></label>
+        <label>RPC 地址<input id="net-rpc" placeholder="http://127.0.0.1:8545" spellcheck="false"></label>
+        <button id="btn-net-add" class="block">连接并添加</button>
+      </div>
+    </div>
 
-    <h2 id="import">导入 keystore</h2>
-    <p class="muted" id="ks-tab-note" hidden>在工具栏弹窗中选择文件时，系统的文件对话框会让弹窗关闭，所以点“选择文件”会在新标签页中打开本页。</p>
-    <label>keystore 文件（pqwallet 格式）<input id="ks-file" type="file" accept=".json,application/json"></label>
-    <label>或粘贴 keystore 内容（JSON）<textarea id="ks-text" rows="3" spellcheck="false" placeholder='{"address": "…", "crypto": {…}}'></textarea></label>
-    <label>keystore 密码<input id="ks-password" type="password" autocomplete="off"></label>
-    <label>钱包密码<input id="ks-wallet-password" type="password" autocomplete="current-password"></label>
-    <button id="btn-import" class="secondary">导入</button>
+    <div id="t-settings" hidden>
+      <div class="panel-title">设置</div>
+      <div class="card">
+        <h3>备份助记词</h3>
+        <label>密码<input id="reveal-password" type="password" autocomplete="current-password"></label>
+        <button id="btn-reveal" class="secondary block">显示助记词</button>
+        <ol id="reveal-words" class="words"></ol>
+      </div>
 
-    <h2>导出当前账户的 keystore</h2>
-    <label>钱包密码<input id="ex-wallet-password" type="password" autocomplete="current-password"></label>
-    <label>keystore 新密码<input id="ex-password" type="password" autocomplete="new-password"></label>
-    <button id="btn-export" class="secondary">导出</button>
+      <div class="card">
+        <h3 id="import">导入 keystore</h3>
+        <p class="muted" id="ks-tab-note" hidden>在工具栏弹窗中选择文件时，系统的文件对话框会让弹窗关闭，所以点“选择文件”会在新标签页中打开本页。</p>
+        <label>keystore 文件（pqwallet 格式）<input id="ks-file" type="file" accept=".json,application/json"></label>
+        <label>或粘贴 keystore 内容（JSON）<textarea id="ks-text" rows="3" spellcheck="false" placeholder='{"address": "…", "crypto": {…}}'></textarea></label>
+        <label>keystore 密码<input id="ks-password" type="password" autocomplete="off"></label>
+        <label>钱包密码<input id="ks-wallet-password" type="password" autocomplete="current-password"></label>
+        <button id="btn-import" class="secondary block">导入</button>
+      </div>
 
-    <h2>二维码签名器</h2>
-    <p class="muted">私钥保存在离线设备上；钱包只显示二维码请求并接收签名。</p>
-    <button id="btn-pair" class="secondary">连接二维码签名器</button>
+      <div class="card">
+        <h3>导出当前账户的 keystore</h3>
+        <label>钱包密码<input id="ex-wallet-password" type="password" autocomplete="current-password"></label>
+        <label>keystore 新密码<input id="ex-password" type="password" autocomplete="new-password"></label>
+        <button id="btn-export" class="secondary block">导出</button>
+      </div>
 
-    <h2>本机签名助手</h2>
-    <p class="muted">私钥保存在本机的 pqwallet-host 程序中（浏览器之外），签名更快。需要先安装助手程序。</p>
-    <p id="native-state" class="muted"></p>
-    <label id="native-pw-label" hidden>助手密码<input id="native-password" type="password" autocomplete="off"></label>
-    <button id="btn-native" class="secondary">连接本机签名助手</button>
+      <div class="card">
+        <h3>二维码签名器</h3>
+        <p class="muted">私钥保存在离线设备上；钱包只显示二维码请求并接收签名。</p>
+        <button id="btn-pair" class="secondary block">连接二维码签名器</button>
+      </div>
 
-    <h2>已连接的网站</h2>
-    <div id="sites" class="muted"></div>
+      <div class="card">
+        <h3>本机签名助手</h3>
+        <p class="muted">私钥保存在本机的 pqwallet-host 程序中（浏览器之外），签名更快。需要先安装助手程序。</p>
+        <p id="native-state" class="muted"></p>
+        <label id="native-pw-label" hidden>助手密码<input id="native-password" type="password" autocomplete="off"></label>
+        <button id="btn-native" class="secondary block">连接本机签名助手</button>
+      </div>
 
-    <h2>其他</h2>
-    <button id="btn-lock" class="secondary">锁定</button>
-    <details><summary>从本浏览器删除钱包</summary>
-      <p class="muted">删除前请确认已备份助记词；导入的 keystore 账户不能用助记词恢复，需另行导出。</p>
-      <label>钱包密码<input id="reset-password" type="password" autocomplete="current-password"></label>
-      <button id="btn-reset" class="danger">删除钱包</button>
-    </details>
+      <div class="card">
+        <h3>已连接的网站</h3>
+        <div id="sites" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h3>其他</h3>
+        <button id="btn-lock" class="secondary block">锁定</button>
+        <details><summary>从本浏览器删除钱包</summary>
+          <p class="warn">删除前请确认已备份助记词；导入的 keystore 账户不能用助记词恢复，需另行导出。</p>
+          <label>钱包密码<input id="reset-password" type="password" autocomplete="current-password"></label>
+          <button id="btn-reset" class="danger block">删除钱包</button>
+        </details>
+      </div>
+    </div>
   </div>
 </section>
 
-<pre id="status" aria-live="polite"></pre>
+<div class="page"><pre id="status" aria-live="polite"></pre></div>
+<script src="vendor/qrcode.js"></script>
 <script src="popup.js" type="module"></script>
 </body>
 </html>

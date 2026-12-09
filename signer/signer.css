@@ -1,2 +1,3 @@
-body { width: auto; max-width: 480px; margin: 0 auto; }
-.warn { margin: 8px 0; }
+main.page, .topbar > * { max-width: 560px; margin-left: auto; margin-right: auto; }
+.warn { margin: 8px 0 12px; }
+#v-main .tabs { margin-bottom: 8px; }
