@@ -35,7 +35,7 @@ import (
 const (
 	hostName   = "org.wanchain.pqwallet"
 	geckoID    = "pqwallet@wanchain.org"
-	version    = "0.6.0"
+	version    = "0.6.1"
 	maxMessage = 1 << 20 // the browser's limit for messages from the host
 )
 
