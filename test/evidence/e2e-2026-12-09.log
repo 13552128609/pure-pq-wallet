@@ -1,0 +1,274 @@
+[12:06:56] reuse /home/jacob/wanchain/pure-pq-wallet/test/.work/bin/pqnode, pqwallet (REBUILD_CHAIN=1 to rebuild)
+[12:06:56] build packages (scripts/package.sh); the tests load the packaged extension for each browser
+[12:06:58] wallet.wasm 8.8M
+[12:06:59] devnet up at http://127.0.0.1:18660
+[12:06:59] fund abandon-128s-acct0 0xf9d14f49018dfbe3e07545e2babedcc37bbc1f38
+tx:   0xb207782eeb835bd568496b74ea421c13ece06c75a67023a9a4ca120350fd6f76
+from: 0x5541D85851f0cbb38407278E9dBDD1E99a2430A4
+sig:  SLH-DSA-SHAKE-128s, 7856 bytes, signed+sent in 1.44s
+mined in block 0x2, status 0x1
+[12:07:02] fund abandon-128s-acct2 0x1619ece38665ef8ee39e879fcddcebe65071b3c0
+tx:   0x1f6c5c47e4f37564fe28d53a5c0c1c5b8d5721c7155f593fe1b3aabfb9407a7d
+from: 0x5541D85851f0cbb38407278E9dBDD1E99a2430A4
+sig:  SLH-DSA-SHAKE-128s, 7856 bytes, signed+sent in 1.387s
+mined in block 0x4, status 0x1
+[12:07:18] token 0xb423a775fbeb93f9b6a855dc528db5c678a6433b, PQVerifyDemo 0x37055bf584de2472154ab22f62336d137c45d195
+[12:07:18] == [chrome] wallet end-to-end ==
+browser: Chrome/157.0.8103.38
+PASS: extension loads (chrome-extension://hmaooieonhbhegcfdihobgidlkhphakm/)
+PASS: WASM signing core loads in offscreen Worker (188 ms)
+PASS: short password refused
+PASS: invalid mnemonic refused
+PASS: wallet restored and unlocked (unlock 650 ms)
+PASS: second wallet refused
+PASS: network handshake (chainId 7777)
+PASS: discovery finds #0..#2 across unused #1 (gap limit 5) (3 accounts, 4041 ms incl. 8 derivations)
+PASS: stored vault holds no plaintext mnemonic
+PASS: popup send shows fee and nonce before signing
+PASS: send from selected account #2 (sign 3711 ms, 7938 bytes)
+PASS: included with status 1
+PASS: recipient balance increased
+PASS: import with wrong keystore password refused
+PASS: import with wrong wallet password refused
+PASS: keystore imported (0x5541D85851f0cbb38407278E9dBDD1E99a2430A4, 1908 ms)
+PASS: duplicate import refused
+PASS: send from imported account
+PASS: imported account persists across lock/unlock
+PASS: export with wrong wallet password refused
+PASS: exported keystore is readable by pqwallet CLI (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: reveal with wrong password refused
+PASS: reveal mnemonic
+PASS: second network added and selected
+PASS: switch network
+PASS: switch to a node with a different genesis is refused
+PASS: remove network
+PASS: popup: empty RPC address gives a clear error (错误：请填写节点 RPC 地址，例如 http://127.0.0.1:8545 或 https://rpc.example.org)
+PASS: popup: address without http:// is accepted (已连接 form（chainId 7777） http://localhost:18660/)
+PASS: popup: copy button copies the full address (已复制地址 0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: remove imported account
+PASS: signing refused while locked
+PASS: wrong password refused
+PASS: unlock again keeps 3 discovered accounts (631 ms)
+PASS: popup lists accounts
+PASS: reset with wrong password refused
+PASS: reset removes vault and accounts
+METRICS {"browser":"Chrome/157.0.8103.38","wasmLoadMs":188,"unlockMs":650,"discoveryMs":4041,"signMs":3711,"txSize":7938,"importMs":1908,"unlockAgainMs":631}
+[12:07:54] == [chrome] DApp end-to-end (provider, confirmation window, pre-signing) ==
+browser: Chrome/157.0.8103.38
+PASS: EIP-6963 announces PQ Wallet
+PASS: window.pqchain is the provider
+PASS: eth_chainId without connecting
+PASS: eth_accounts is empty before connecting
+PASS: unconnected site cannot request a transaction (code 4100)
+PASS: unconnected site cannot use the wallet's node (4100) (code 4100)
+PASS: personal_sign is unsupported (4200)
+PASS: connect confirmation shows the site origin (http://127.0.0.1:18661)
+PASS: connected account is the selected one (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: addEthereumChain whose node reports another chainId is not saved and does not switch (节点实际 chainId 为 7777，与请求的 999 不符，未添加)
+PASS: data without 0x prefix is refused (-32602)
+PASS: second request while one is pending is refused (-32002) (code -32002)
+PASS: transferFrom shows from, to and amount
+PASS: transaction confirmation shows amount and recipient
+PASS: signature ready before the user approved (pre-signed) (签名已就绪（4073 ms），确认后立即发送)
+PASS: ethers sendTransaction + wait() succeed (40)
+PASS: after approve nothing waits for signing (sign 4073 ms, approve→signed 7 ms)
+PASS: immediate approve waits for the signature, then sends (waited 0 ms after approve)
+PASS: rejected transaction returns 4001 (ACTION_REJECTED / 4001)
+PASS: token transfer is decoded in the confirmation
+PASS: ERC-20 transfer through the wallet (2500000000000000000)
+PASS: message shown as text
+PASS: contract verifies the PQ message signature ({"ok":true,"bad":false,"sameHash":true,"sigBytes":7856,"address":"0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38"})
+PASS: blind hash signing is flagged
+PASS: pq_signTransaction returns a signed raw tx (7938 bytes)
+PASS: DApp can broadcast it
+PASS: pq_getCapabilities
+PASS: pq_getPublicKey
+PASS: switch to an unknown chain returns 4902
+PASS: eth_accounts is empty while locked
+PASS: site got accountsChanged([]) on lock
+PASS: confirmation asks to unlock, then shows the transaction
+PASS: transaction after unlock-in-confirmation succeeds ("")
+PASS: closing the confirmation window rejects
+PASS: connected sites list
+PASS: after disconnect eth_accounts is empty
+METRICS {"browser":"Chrome/157.0.8103.38","presign":{"signMs":4073,"waitedAfterApproveMs":0,"approveToSignedMs":7}}
+[12:09:02] == [chrome] offline QR signer (M5) ==
+browser: Chrome/157.0.8103.38
+PASS: pairing adds 2 QR accounts (已连接签名器“pqsigner”（指纹 7fd99c72cdee806c），新增 2 个账户，链 7777。可以关闭此页。)
+PASS: QR accounts listed with paths
+PASS: confirmation shows a QR request and waits for the signer (等待二维码签名器的签名)
+PASS: QR on screen decodes to the request (UR:PQ-SIGN-REQUEST/PDADADAOGDNBGAWPKTMTC)
+PASS: signature accepted and verified (已收到完整签名，签名有效|)
+PASS: QR-signed transaction included (37 signature frames)
+PASS: signature answering another request is refused (已收到 26/27 段|错误：airgap: signature answers a different request)
+PASS: signer page: wallet created and unlocked
+PASS: signer page exports the same accounts (nothing new to add)
+PASS: signer page shows recipient, amount and fee before signing
+PASS: signature accepted from the signer page
+PASS: transaction signed on the signer page included
+PASS: DApp connected to the QR account ({"ok":"0xfC68D81dE81DAAA6699cAa84fE5a97B6adAA5E27"})
+PASS: message signature accepted
+PASS: offline message signature verified by the contract ("")
+METRICS {"browser":"Chrome/157.0.8103.38","pairingFrames":1,"requestFrames":1,"cliSignMs":1669,"signatureFrames":37}
+[12:09:30] == [chrome] stays unlocked while idle (75 s) ==
+PASS: unlocked
+PASS: still unlocked after 75 s idle (Chrome/157.0.8103.38)
+[12:10:47] == [firefox] wallet end-to-end ==
+browser: Firefox/161.0
+PASS: extension loads (moz-extension://455ad091-64cf-4009-aab9-43e639fcfb64/)
+PASS: WASM signing core loads in offscreen Worker (157 ms)
+PASS: short password refused
+PASS: invalid mnemonic refused
+PASS: wallet restored and unlocked (unlock 676 ms)
+PASS: second wallet refused
+PASS: network handshake (chainId 7777)
+PASS: discovery finds #0..#2 across unused #1 (gap limit 5) (3 accounts, 3539 ms incl. 8 derivations)
+PASS: stored vault holds no plaintext mnemonic
+PASS: popup send shows fee and nonce before signing
+PASS: send from selected account #2 (sign 3306 ms, 7938 bytes)
+PASS: included with status 1
+PASS: recipient balance increased
+PASS: import with wrong keystore password refused
+PASS: import with wrong wallet password refused
+PASS: keystore imported (0x5541D85851f0cbb38407278E9dBDD1E99a2430A4, 1738 ms)
+PASS: duplicate import refused
+PASS: send from imported account
+PASS: imported account persists across lock/unlock
+PASS: export with wrong wallet password refused
+PASS: exported keystore is readable by pqwallet CLI (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: reveal with wrong password refused
+PASS: reveal mnemonic
+PASS: second network added and selected
+PASS: switch network
+PASS: switch to a node with a different genesis is refused
+PASS: remove network
+PASS: popup: empty RPC address gives a clear error (错误：请填写节点 RPC 地址，例如 http://127.0.0.1:8545 或 https://rpc.example.org)
+PASS: popup: address without http:// is accepted (已连接 form（chainId 7777） http://localhost:18660/)
+PASS: popup: copy button copies the full address (已复制地址 0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: remove imported account
+PASS: signing refused while locked
+PASS: wrong password refused
+PASS: unlock again keeps 3 discovered accounts (692 ms)
+PASS: popup lists accounts
+PASS: reset with wrong password refused
+PASS: reset removes vault and accounts
+METRICS {"browser":"Firefox/161.0","wasmLoadMs":157,"unlockMs":676,"discoveryMs":3539,"signMs":3306,"txSize":7938,"importMs":1738,"unlockAgainMs":692}
+[12:11:30] == [firefox] DApp end-to-end (provider, confirmation window, pre-signing) ==
+browser: Firefox/161.0
+PASS: EIP-6963 announces PQ Wallet
+PASS: window.pqchain is the provider
+PASS: eth_chainId without connecting
+PASS: eth_accounts is empty before connecting
+PASS: unconnected site cannot request a transaction (code 4100)
+PASS: unconnected site cannot use the wallet's node (4100) (code 4100)
+PASS: personal_sign is unsupported (4200)
+PASS: connect confirmation shows the site origin (http://127.0.0.1:18661)
+PASS: connected account is the selected one (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS: addEthereumChain whose node reports another chainId is not saved and does not switch (节点实际 chainId 为 7777，与请求的 999 不符，未添加)
+PASS: data without 0x prefix is refused (-32602)
+PASS: second request while one is pending is refused (-32002) (code -32002)
+PASS: transferFrom shows from, to and amount
+PASS: transaction confirmation shows amount and recipient
+PASS: signature ready before the user approved (pre-signed) (签名已就绪（3351 ms），确认后立即发送)
+PASS: ethers sendTransaction + wait() succeed (151)
+PASS: after approve nothing waits for signing (sign 3351 ms, approve→signed 23 ms)
+PASS: immediate approve waits for the signature, then sends (waited 0 ms after approve)
+PASS: rejected transaction returns 4001 (ACTION_REJECTED / 4001)
+PASS: token transfer is decoded in the confirmation
+PASS: ERC-20 transfer through the wallet (2500000000000000000)
+PASS: message shown as text
+PASS: contract verifies the PQ message signature ({"ok":true,"bad":false,"sameHash":true,"sigBytes":7856,"address":"0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38"})
+PASS: blind hash signing is flagged
+PASS: pq_signTransaction returns a signed raw tx (7938 bytes)
+PASS: DApp can broadcast it
+PASS: pq_getCapabilities
+PASS: pq_getPublicKey
+PASS: switch to an unknown chain returns 4902
+PASS: eth_accounts is empty while locked
+PASS: site got accountsChanged([]) on lock
+PASS: confirmation asks to unlock, then shows the transaction
+PASS: transaction after unlock-in-confirmation succeeds ("")
+PASS: closing the confirmation window rejects
+PASS: connected sites list
+PASS: after disconnect eth_accounts is empty
+METRICS {"browser":"Firefox/161.0","presign":{"signMs":3351,"waitedAfterApproveMs":0,"approveToSignedMs":23}}
+[12:12:50] == [firefox] offline QR signer (M5) ==
+browser: Firefox/161.0
+PASS: pairing adds 2 QR accounts (已连接签名器“pqsigner”（指纹 7fd99c72cdee806c），新增 2 个账户，链 7777。可以关闭此页。)
+PASS: QR accounts listed with paths
+PASS: confirmation shows a QR request and waits for the signer (等待二维码签名器的签名)
+PASS: QR on screen decodes to the request (UR:PQ-SIGN-REQUEST/PDADADAOGDKTQDHKBGBAA)
+PASS: signature accepted and verified (已收到完整签名，签名有效|)
+PASS: QR-signed transaction included (37 signature frames)
+PASS: signature answering another request is refused (已收到 26/27 段|错误：airgap: signature answers a different request)
+PASS: signer page: wallet created and unlocked
+PASS: signer page exports the same accounts (nothing new to add)
+PASS: signer page shows recipient, amount and fee before signing
+PASS: signature accepted from the signer page
+PASS: transaction signed on the signer page included
+PASS: DApp connected to the QR account ({"ok":"0xfC68D81dE81DAAA6699cAa84fE5a97B6adAA5E27"})
+PASS: message signature accepted
+PASS: offline message signature verified by the contract ("")
+METRICS {"browser":"Firefox/161.0","pairingFrames":1,"requestFrames":1,"cliSignMs":1867,"signatureFrames":37}
+[12:13:23] == [firefox] stays unlocked while idle (75 s) ==
+PASS: unlocked
+PASS: still unlocked after 75 s idle (Firefox/161.0)
+[12:15:05] == ethers v6 BrowserProvider compatibility ==
+PASS [raw]: getNetwork (chainId 7777)
+PASS [raw]: getSigner (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS [raw]: getBalance (999979716490000000000 wei)
+GAP  [raw]: signer.sendTransaction (returns TransactionResponse) -> missing r
+PASS [raw]: eth_sendTransaction via provider.send (0x91bcccb308b406eeb834e853f464aea93328f0592c5058502a9fc1333f873629)
+PASS [raw]: waitForTransaction (receipt) (block 265, gasUsed 24000)
+GAP  [raw]: getTransaction (parse tx without v/r/s) -> missing r
+GAP  [raw]: getBlock with prefetched transactions -> invalid value for value.difficulty (invalid BigNumberish value (argument="value", value=null, code=INVALID_ARGUMENT, version=6.17.0))
+PASS [raw]: signMessage is refused with 4200 (refused)
+PASS [normalized]: getNetwork (chainId 7777)
+PASS [normalized]: getSigner (0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38)
+PASS [normalized]: getBalance (999977668490000000000 wei)
+PASS [normalized]: signer.sendTransaction (returns TransactionResponse) (0x5587d6df4b4c7682fdd16ddf3cb8e4a6c5aace88e9347614a088d2c5aa1a4230)
+PASS [normalized]: waitForTransaction (receipt) (block 270, gasUsed 24000)
+PASS [normalized]: getTransaction (parse tx without v/r/s) (from 0xf9D14F49018dFbe3E07545E2baBeDCc37bBC1F38, value 1000000000000000)
+PASS [normalized]: getBlock with prefetched transactions (1 tx)
+PASS [normalized]: signMessage is refused with 4200 (refused)
+ETHERS_COMPAT {"raw":{"getNetwork":"ok","getSigner":"ok","getBalance":"ok","signer.sendTransaction (returns TransactionResponse)":"missing r","eth_sendTransaction via provider.send":"ok","waitForTransaction (receipt)":"ok","getTransaction (parse tx without v/r/s)":"missing r","getBlock with prefetched transactions":"invalid value for value.difficulty (invalid BigNumberish value (argument=\"value\", value=null, code=INVALID_ARGUMENT, version=6.17.0))","signMessage is refused with 4200":"ok"},"normalized":{"getNetwork":"ok","getSigner":"ok","getBalance":"ok","signer.sendTransaction (returns TransactionResponse)":"ok","waitForTransaction (receipt)":"ok","getTransaction (parse tx without v/r/s)":"ok","getBlock with prefetched transactions":"ok","signMessage is refused with 4200":"ok"}}
+[12:16:01] == [chrome] native signing helper (M6) ==
+browser: Chrome/157.0.8103.38
+PASS: helper reachable over Native Messaging ({"available":true,"device":"PQ Wallet 本机签名助手","hasVault":true,"unlocked":false,"version":"0.6.0"})
+PASS: helper refuses a wrong password
+PASS: pairing adds 3 helper accounts (fingerprint 2ca034b28681173f)
+PASS: helper pre-signs while the confirmation is open (签名已就绪（1691 ms），确认后立即发送)
+PASS: confirmation shows the helper account
+PASS: helper-signed transaction included (sign 1691 ms)
+PASS: locked helper: signing fails visibly (签名失败：本机签名助手：wallet is locked)
+PASS: locked helper: nothing is sent (本机签名助手：wallet is locked)
+METRICS {"browser":"Chrome/157.0.8103.38","helperUnlockMs":128,"helperSignMs":1691}
+[12:16:15] == screenshots for docs/使用手册.md -> docs/img/manual ==
+wrote 01-extensions-page
+wrote 02-welcome
+wrote 03-new-mnemonic
+wrote 04-confirm-word-password
+wrote 05-restore
+wrote 06-add-network
+wrote 07-network-added
+wrote 08-accounts
+wrote 09-two-accounts
+wrote 10-send-form
+wrote 11-confirm-signing
+wrote 12-confirm-ready
+wrote 13-sent
+wrote 14-settings
+wrote 15-reveal-mnemonic
+wrote 16-dapp
+wrote 17-connect
+wrote 18-dapp-token-transfer
+wrote 19-sign-message
+wrote 20-dapp-result
+wrote 21-signer-export
+wrote 22-pair-done
+wrote 23-qr-request
+wrote 24-signer-review
+wrote 25-signer-signature
+wrote 26-qr-signature-received
+wrote 27-locked
+[12:18:23] RESULT: e2e PASSED
