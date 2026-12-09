@@ -1,4 +1,5 @@
 import { installDapp } from "./lib/dapp.js";
+import { parseRpcUrl } from "./lib/rpcurl.js";
 
 // PQ Wallet service worker: routes requests, talks to the RPC node and keeps
 // non-secret state. Secrets never enter this context: signing happens in the
@@ -361,9 +362,7 @@ const actions = {
   // wallet already has is refused (a site must not add a second RPC for the
   // user's chain), and the current network is not switched.
   async addNetwork({ name, rpcUrl, expectChainId = null, fromSite = false }) {
-    const url = new URL(rpcUrl);
-    const local = url.hostname === "127.0.0.1" || url.hostname === "localhost";
-    if (url.protocol !== "https:" && !local) throw new Error("非本机节点必须使用 HTTPS");
+    const url = parseRpcUrl(rpcUrl);
     const h = await handshake(url.href);
     if (expectChainId != null && h.chainId !== expectChainId) {
       throw new Error(`节点实际 chainId 为 ${h.chainId}，与请求的 ${expectChainId} 不符，未添加`);

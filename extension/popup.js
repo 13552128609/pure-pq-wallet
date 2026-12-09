@@ -1,6 +1,8 @@
 // Popup UI. It talks only to the service worker and never holds keys. The
 // mnemonic appears here only while the user creates a wallet or explicitly
 // reveals it for backup.
+import { parseRpcUrl } from "./lib/rpcurl.js";
+
 const $ = (id) => document.getElementById(id);
 
 async function call(type, params) {
@@ -130,6 +132,18 @@ async function render() {
   $("send-from").textContent = cur ? short(cur.address) : "（请先连接网络）";
 }
 
+// navigator.clipboard needs a focused page and a user gesture (both true for a
+// click in the popup); execCommand is the fallback for browsers that refuse it.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return; } catch {}
+  const ta = Object.assign(document.createElement("textarea"), { value: text });
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.append(ta); ta.select();
+  const ok = document.execCommand("copy");
+  ta.remove();
+  if (!ok) throw new Error("浏览器不允许写入剪贴板");
+}
+
 function renderAccounts() {
   const box = $("accounts");
   if (!state.network.chainId) {
@@ -151,7 +165,9 @@ function renderAccounts() {
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = a.type === "imported" ? "导入" : a.type === "qr" ? `二维码 #${a.index}` : a.type === "native" ? `本机助手 #${a.index}` : `#${a.index}`;
-    row.append(main, tag);
+    const copy = Object.assign(document.createElement("button"), { className: "small secondary copy", textContent: "复制", title: "复制完整地址" });
+    copy.onclick = (e) => { e.stopPropagation(); copyText(a.address).then(() => status(`已复制地址 ${a.address}`), (err) => status("错误：复制失败：" + err.message)); };
+    row.append(main, tag, copy);
     if (a.type === "qr" || a.type === "native") {
       const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
       del.onclick = (e) => { e.stopPropagation(); busy(del, "", async () => { await call("removeQRAccount", { address: a.address }); await render(); }); };
@@ -214,8 +230,8 @@ $("net-select").onchange = () => busy($("net-select"), "切换网络并核对创
 });
 
 $("btn-net-add").onclick = () => busy($("btn-net-add"), "连接中…", async () => {
-  const rpcUrl = $("net-rpc").value.trim();
-  const origin = new URL(rpcUrl).origin;
+  const url = parseRpcUrl($("net-rpc").value, { guessScheme: true });
+  const rpcUrl = url.href, origin = url.origin;
   if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
     // Remote nodes need a host permission; Chrome only grants it from a user gesture.
     const ok = await chrome.permissions.request({ origins: [origin + "/*"] });

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- PQ Wallet: a shield (protection) holding a hash tree (SLH-DSA is a
+       hash-based signature), circled by a quantum orbit that the shield blocks. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e2a78"/>
+      <stop offset="1" stop-color="#4a1d8f"/>
+    </linearGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ef2d6"/>
+      <stop offset="1" stop-color="#1fb5c9"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="url(#bg)"/>
+  <!-- quantum orbits -->
+  <g fill="none" stroke="#9fb4ff" stroke-width="4" opacity="0.55">
+    <ellipse cx="64" cy="66" rx="54" ry="20" transform="rotate(-28 64 66)"/>
+    <ellipse cx="64" cy="66" rx="54" ry="20" transform="rotate(28 64 66)"/>
+  </g>
+  <circle cx="17" cy="45" r="6" fill="#ffd166"/>
+  <!-- shield -->
+  <path d="M64 18 L100 31 V62 C100 85 85 101 64 110 C43 101 28 85 28 62 V31 Z"
+        fill="url(#sh)" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <!-- hash tree -->
+  <g stroke="#13245e" stroke-width="5" stroke-linecap="round">
+    <line x1="64" y1="44" x2="49" y2="66"/>
+    <line x1="64" y1="44" x2="79" y2="66"/>
+    <line x1="49" y1="66" x2="42" y2="86"/>
+    <line x1="49" y1="66" x2="56" y2="86"/>
+    <line x1="79" y1="66" x2="72" y2="86"/>
+    <line x1="79" y1="66" x2="86" y2="86"/>
+  </g>
+  <g fill="#13245e">
+    <circle cx="64" cy="44" r="8"/>
+    <circle cx="49" cy="66" r="6.5"/>
+    <circle cx="79" cy="66" r="6.5"/>
+    <circle cx="42" cy="86" r="5"/>
+    <circle cx="56" cy="86" r="5"/>
+    <circle cx="72" cy="86" r="5"/>
+    <circle cx="86" cy="86" r="5"/>
+  </g>
+</svg>

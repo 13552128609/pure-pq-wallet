@@ -30,7 +30,13 @@ async function launchChromeDriver({ headless = process.env.HEADFUL !== "1" } = {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
       return r.result.value;
     };
-    return { id: targetId, sessionId, evaluate };
+    // click(selector): a click with user activation, like a real user's
+    // (needed for APIs such as the clipboard). evaluate() clicks have none.
+    const click = async (selector) => {
+      const r = await c.send("Runtime.evaluate", { expression: `(document.querySelector(${JSON.stringify(selector)}).click(), 1)`, userGesture: true, returnByValue: true }, sessionId);
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    };
+    return { id: targetId, sessionId, evaluate, click };
   }
   // A new target starts as about:blank, which is already "complete": wait for
   // the requested URL to be the one that finished loading.
@@ -130,7 +136,14 @@ async function launchFirefox({ headless = process.env.HEADFUL !== "1", port = Nu
       if (r && "err" in r) throw new Error(r.err);
       return r?.ok;
     });
-    return { id: handle, evaluate };
+    // click(selector): a WebDriver element click is real input, so the page
+    // gets user activation (needed for APIs such as the clipboard).
+    const click = (selector) => serial(async () => {
+      await use(handle);
+      const el = await wd("POST", S("/element"), { using: "css selector", value: selector });
+      await wd("POST", S(`/element/${Object.values(el)[0]}/click`), {});
+    });
+    return { id: handle, evaluate, click };
   }
   // New tabs start as about:blank (already "complete"): wait for the real page.
   async function waitLoaded(p, url = null) {

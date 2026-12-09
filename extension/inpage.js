@@ -70,7 +70,7 @@
     uuid: crypto.randomUUID(),
     name: "PQ Wallet",
     rdns: "org.wanchain.pqwallet",
-    icon: "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2f5bd3"/><text x="16" y="21" font-family="sans-serif" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PQ</text></svg>'),
+    icon: "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e2a78"/><stop offset="1" stop-color="#4a1d8f"/></linearGradient></defs><rect x="0" y="0" width="32" height="32" rx="7" fill="url(#bg)"/><path d="M16 3 L27 7 V16 C27 22.5 22.5 27 16 29.5 C9.5 27 5 22.5 5 16 V7 Z" fill="#3fdcd0"/><g stroke="#13245e" stroke-width="2.2" stroke-linecap="round"><line x1="16" y1="11" x2="11" y2="20"/><line x1="16" y1="11" x2="21" y2="20"/></g><g fill="#13245e"><circle cx="16" cy="11" r="3"/><circle cx="11" cy="20" r="2.7"/><circle cx="21" cy="20" r="2.7"/></g></svg>'),
   });
   const detail = Object.freeze({ info, provider });
   const announce = () => window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));

@@ -153,6 +153,37 @@ try {
   await call("removeNetwork", { id: net2.id });
   check("remove network", (await call("getState")).networks.every((n) => n.id !== net2.id));
 
+  // ---- add network from the popup form: empty field, address without scheme
+  const addFromForm = async (rpcText) => {
+    await page.evaluate(`(document.getElementById('net-name').value = "form", document.getElementById('net-rpc').value = ${JSON.stringify(rpcText)}, document.getElementById('btn-net-add').click(), 1)`);
+    for (let i = 0; i < 100; i++) {
+      const s = await page.evaluate("document.getElementById('status').textContent");
+      if (/^(错误|已连接)/.test(s)) return s;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return page.evaluate("document.getElementById('status').textContent");
+  };
+  let msg = await addFromForm("");
+  check("popup: empty RPC address gives a clear error", /请填写节点 RPC 地址/.test(msg) && !/Invalid URL/.test(msg), msg);
+  msg = await addFromForm(RPC_ALT.replace(/^http:\/\//, ""));
+  st = await call("getState");
+  const formNet = st.networks.find((n) => n.name === "form");
+  check("popup: address without http:// is accepted", /^已连接/.test(msg) && formNet?.rpcUrl === new URL(RPC_ALT).href, `${msg} ${formNet?.rpcUrl}`);
+  await call("switchNetwork", { id: net.id });
+  if (formNet) await call("removeNetwork", { id: formNet.id });
+
+  // ---- copy address button in the account list
+  await page.evaluate("location.reload(), 1");
+  await new Promise((r) => setTimeout(r, 1500));
+  st = await call("getState");
+  await page.click("#accounts button.copy");
+  let copied = "";
+  for (let i = 0; i < 50 && !copied; i++) {
+    copied = await page.evaluate("document.getElementById('status').textContent");
+    if (!/^(已复制|错误)/.test(copied)) { copied = ""; await new Promise((r) => setTimeout(r, 100)); }
+  }
+  check("popup: copy button copies the full address", copied === `已复制地址 ${st.accounts[0].address}`, copied);
+
   // ---- remove imported, lock behaviour
   await call("removeImported", { address: imp.address, password: PASSWORD });
   st = await call("getState");

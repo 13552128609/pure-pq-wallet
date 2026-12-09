@@ -19,7 +19,10 @@ echo "built extension/wasm/wallet.wasm ($(du -h extension/wasm/wallet.wasm | cut
 COMMIT=$(git rev-parse --short=12 HEAD)
 [ -n "$(git status --porcelain --untracked-files=normal -- . ':!release' ':!dist')" ] && COMMIT=$COMMIT-dirty
 REL=$ROOT/release
-rm -rf "$REL"; mkdir -p "$REL"
+# Replace only our own outputs; anything else in release/ (for example an
+# unpacked copy the user loaded into the browser) is left alone.
+mkdir -p "$REL"
+rm -f "$REL"/pqwallet-chrome-*.zip "$REL"/pqwallet-firefox-*.zip "$REL/SHA256SUMS"
 for B in chrome firefox; do
   scripts/pack_extension.sh "$B" "$REL/pqwallet-$B-$COMMIT.zip"
 done

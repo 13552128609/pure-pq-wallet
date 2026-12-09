@@ -25,7 +25,7 @@ else
   say "reuse $WORK/bin/pqnode, pqwallet (REBUILD_CHAIN=1 to rebuild)"
 fi
 say "build packages (scripts/package.sh); the tests load the packaged extension for each browser"
-"$ROOT/scripts/package.sh" >/dev/null
+SKIP_RELEASE=1 "$ROOT/scripts/package.sh" >/dev/null   # tests never touch release/
 VERSION=$(node -p "require('$ROOT/extension/manifest.json').version")
 for B in chrome firefox; do
   rm -rf "$WORK/ext-$B"; mkdir -p "$WORK/ext-$B"
