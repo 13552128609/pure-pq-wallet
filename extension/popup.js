@@ -265,13 +265,32 @@ $("btn-reveal").onclick = () => busy($("btn-reveal"), "验证密码…", async (
   setTimeout(() => $("reveal-words").replaceChildren(), 60_000);
 });
 
+// The toolbar popup closes as soon as it loses focus, and a native file dialog
+// takes the focus (always on Linux, often elsewhere): the chosen file never
+// reaches the page. In the popup, choosing a file therefore opens this page in
+// a normal tab at the import section instead. Pasting the JSON works anywhere.
+const inToolbarPopup = (() => {
+  try { return chrome.extension.getViews({ type: "popup" }).includes(window); } catch { return false; }
+})();
+if (inToolbarPopup) {
+  $("ks-tab-note").hidden = false;
+  $("ks-file").addEventListener("click", (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?tab=settings#import") });
+    window.close();
+  });
+} else {
+  document.body.classList.add("in-tab");
+}
+
 $("btn-import").onclick = () => busy($("btn-import"), "导入中…", async () => {
   const file = $("ks-file").files[0];
-  if (!file) throw new Error("请选择 keystore 文件");
+  const pasted = $("ks-text").value.trim();
+  if (!file && !pasted) throw new Error("请选择 keystore 文件，或粘贴 keystore 内容");
   const acc = await call("importKeystore", {
-    keystore: await file.text(), keystorePassword: $("ks-password").value, password: $("ks-wallet-password").value,
+    keystore: file ? await file.text() : pasted, keystorePassword: $("ks-password").value, password: $("ks-wallet-password").value,
   });
-  $("ks-password").value = ""; $("ks-wallet-password").value = ""; $("ks-file").value = "";
+  $("ks-password").value = ""; $("ks-wallet-password").value = ""; $("ks-file").value = ""; $("ks-text").value = "";
   status(`已导入 ${acc.address}`);
   await render();
 });
@@ -315,4 +334,9 @@ $("btn-reset").onclick = () => busy($("btn-reset"), "删除中…", async () => 
   status("钱包已从本浏览器删除");
 });
 
-render().catch((e) => status("错误：" + e.message));
+render().then(() => {
+  // popup.html?tab=settings#import, opened from the popup for keystore import.
+  const tab = new URLSearchParams(location.search).get("tab");
+  const btn = tab && document.querySelector(`[data-tab="${CSS.escape(tab)}"]`);
+  if (btn) { btn.click(); if (location.hash) document.querySelector(location.hash)?.scrollIntoView(); }
+}).catch((e) => status("错误：" + e.message));

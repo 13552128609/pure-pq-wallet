@@ -36,7 +36,13 @@ async function launchChromeDriver({ headless = process.env.HEADFUL !== "1" } = {
       const r = await c.send("Runtime.evaluate", { expression: `(document.querySelector(${JSON.stringify(selector)}).click(), 1)`, userGesture: true, returnByValue: true }, sessionId);
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     };
-    return { id: targetId, sessionId, evaluate, click };
+    // setFile(selector, path): choose a file in an <input type=file>.
+    const setFile = async (selector, path) => {
+      const { root } = await c.send("DOM.getDocument", {}, sessionId);
+      const { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector }, sessionId);
+      await c.send("DOM.setFileInputFiles", { nodeId, files: [path] }, sessionId);
+    };
+    return { id: targetId, sessionId, evaluate, click, setFile };
   }
   // A new target starts as about:blank, which is already "complete": wait for
   // the requested URL to be the one that finished loading.
@@ -143,7 +149,12 @@ async function launchFirefox({ headless = process.env.HEADFUL !== "1", port = Nu
       const el = await wd("POST", S("/element"), { using: "css selector", value: selector });
       await wd("POST", S(`/element/${Object.values(el)[0]}/click`), {});
     });
-    return { id: handle, evaluate, click };
+    const setFile = (selector, path) => serial(async () => {
+      await use(handle);
+      const el = await wd("POST", S("/element"), { using: "css selector", value: selector });
+      await wd("POST", S(`/element/${Object.values(el)[0]}/value`), { text: path });
+    });
+    return { id: handle, evaluate, click, setFile };
   }
   // New tabs start as about:blank (already "complete"): wait for the real page.
   async function waitLoaded(p, url = null) {

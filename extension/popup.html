@@ -75,8 +75,10 @@
     <button id="btn-reveal" class="secondary">显示助记词</button>
     <ol id="reveal-words" class="words"></ol>
 
-    <h2>导入 keystore</h2>
+    <h2 id="import">导入 keystore</h2>
+    <p class="muted" id="ks-tab-note" hidden>在工具栏弹窗中选择文件时，系统的文件对话框会让弹窗关闭，所以点“选择文件”会在新标签页中打开本页。</p>
     <label>keystore 文件（pqwallet 格式）<input id="ks-file" type="file" accept=".json,application/json"></label>
+    <label>或粘贴 keystore 内容（JSON）<textarea id="ks-text" rows="3" spellcheck="false" placeholder='{"address": "…", "crypto": {…}}'></textarea></label>
     <label>keystore 密码<input id="ks-password" type="password" autocomplete="off"></label>
     <label>钱包密码<input id="ks-wallet-password" type="password" autocomplete="current-password"></label>
     <button id="btn-import" class="secondary">导入</button>

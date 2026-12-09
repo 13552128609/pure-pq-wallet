@@ -188,6 +188,38 @@ try {
   await call("removeImported", { address: imp.address, password: PASSWORD });
   st = await call("getState");
   check("remove imported account", !st.accounts.some((a) => a.type === "imported"));
+
+  // ---- import from the page UI. The toolbar popup closes when the file dialog
+  // opens, so it sends the user to popup.html?tab=settings#import in a tab.
+  {
+    const tab = await browser.openPage(base + "popup.html?tab=settings#import");
+    const waitStatus = async () => {
+      for (let i = 0; i < 300; i++) {
+        const s = await tab.evaluate("document.getElementById('status').textContent");
+        if (/^(错误|已导入)/.test(s)) return s;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return tab.evaluate("document.getElementById('status').textContent");
+    };
+    let shown = false;
+    for (let i = 0; i < 50 && !shown; i++) { shown = await tab.evaluate("!document.getElementById('t-settings').hidden"); if (!shown) await new Promise((r) => setTimeout(r, 100)); }
+    check("import page opens on the settings tab", shown);
+    check("file chooser is not redirected outside the toolbar popup", await tab.evaluate("document.getElementById('ks-tab-note').hidden"));
+    const fill = (extra) => tab.evaluate(`(document.getElementById('ks-password').value = ${JSON.stringify(ksPass)}, document.getElementById('ks-wallet-password').value = ${JSON.stringify(PASSWORD)}, ${extra}, 1)`);
+    await tab.setFile("#ks-file", process.env.PQ_KEYSTORE);
+    await fill("0");
+    await tab.click("#btn-import");
+    let s = await waitStatus();
+    check("import keystore by choosing the file", /^已导入/.test(s) && (await call("getState")).accounts.some((a) => a.type === "imported"), s);
+    await call("removeImported", { address: imp.address, password: PASSWORD });
+    await tab.evaluate("(document.getElementById('status').textContent = '', 1)");
+    await fill(`document.getElementById('ks-text').value = ${JSON.stringify(ks)}`);
+    await tab.click("#btn-import");
+    s = await waitStatus();
+    check("import keystore by pasting its JSON", /^已导入/.test(s) && (await call("getState")).accounts.some((a) => a.type === "imported"), s);
+    await call("removeImported", { address: imp.address, password: PASSWORD });
+    await browser.closePage(tab);
+  }
   await call("lock");
   check("signing refused while locked", await refused("sendTransaction", { to: RECIPIENT, value: "1" }));
   check("wrong password refused", await refused("unlock", { password: "wrong" }));
