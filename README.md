@@ -28,6 +28,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - `pqmsg/`：PQ 消息签名格式
 - `ur/`、`airgap/`：二维码离线签名协议（BC-UR 喷泉码）
 - `cmd/pqsigner/`、`signer/`：命令行和网页离线签名器
+- `cmd/pqmnemonic/`、`scripts/new_mnemonic.sh`：在本机生成新助记词
 - `cmd/pqwallet-host/`：本机签名助手（Native Messaging）
 - `bip39/`：BIP39 英文助记词（官方测试向量）
 - `pqhd/`：PQHD v1 派生；`pqhd/testdata/pqhd-v1.json` 为测试向量
