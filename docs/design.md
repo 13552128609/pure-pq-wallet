@@ -11,7 +11,7 @@ Dec 4, 2026 · @Jacob
 **范围**
 
 - 支持：BIP39 助记词创建/恢复、单助记词派生多账户、导入 `pqwallet` keystore、转账与合约交互、DApp 连接（EIP-1193 + EIP-6963 + `pq_*` 扩展方法）、多网络、气隙签名器。
-- 不支持：任何 ECDSA 账户、`personal_sign` / `eth_signTypedData_v4`（链上不存在 ecrecover，签了也无法验证），改为 `pq_signMessage`（FIPS 205 上下文 `PQCHAIN/EVM/v1`，合约用 0x…0901 预编译验签）。
+- 不支持：任何 ECDSA 账户、`personal_sign` / `eth_signTypedData_v4`（链上不存在 ecrecover，签了也无法验证），改为 `pq_signMessage`（FIPS 205 上下文 `PQCHAIN/EVM/v1/<chainId>`，合约用 0x…0901 预编译验签）。
 
 **关键数字**（本机实测，`go test ./crypto/pq -bench .`，2026-12-04；WASM 约慢 2–2.5 倍）
 
@@ -104,7 +104,7 @@ Provider 遵循 [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) 的 `request
 | `wallet_switchEthereumChain` / `wallet_addEthereumChain` | 钱包 | 添加前用 `pq_chainInfo` 确认对方是 PQ-Chain 节点 |
 | `eth_sendTransaction` | 钱包 | 补全 nonce/gasPrice/gas（与 `PQWallet.populatePQ` 同逻辑），确认、签名、广播，返回交易哈希 |
 | `pq_signTransaction` | 钱包 | 同上但不广播，返回 `{raw, hash, size}` |
-| `pq_signMessage` | 钱包 | 对 32 字节哈希或 UTF-8 文本（先 keccak256）签名，上下文固定 `PQCHAIN/EVM/v1`，返回 `{alg, publicKey, signature, precompileInput}`，可直接传给 0x…0901 |
+| `pq_signMessage` | 钱包 | 对 32 字节哈希或 UTF-8 文本（先 keccak256）签名，上下文为 `PQCHAIN/EVM/v1/<chainId>`（绑定链 ID，签名在其他网络无效），返回 `{alg, publicKey, signature, precompileInput}`，可直接传给 0x…0901 |
 | `pq_getPublicKey` | 钱包 | 返回已授权账户的 `{alg, publicKey}`，合约验签和线下验签都需要 |
 | `pq_getCapabilities` | 钱包 | 支持的算法、预计签名耗时、账户类型（软件/二维码/硬件） |
 | 只读 `eth_*`（`call`、`estimateGas`、`getBalance`、`getLogs` 等） | 转发 RPC | 从 service worker 发出，不暴露 RPC 地址给页面 |
@@ -167,7 +167,7 @@ Provider 遵循 [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) 的 `request
 | 量子计算机伪造签名 | 全链只用 SLH-DSA，钱包也不生成任何 ECDSA 密钥；金库用 AES-256 + Argon2id，只受 Grover 平方根加速 |
 | 恶意网页诱导签名 | 确认窗口由扩展创建，显示来源域名、解码后的调用和金额；无限额 approve 等高风险调用高亮警告；按站点授权账户 |
 | 网页篡改 MAIN world 的 provider | inpage 脚本不含任何秘密，也不信任页面传来的 origin；来源以 `runtime.Port` 的 `sender.origin` 为准 |
-| 跨域重放签名 | 交易签名带 FIPS 205 上下文 `PQCHAIN/TX/v1` 和 chainId；消息签名用 `PQCHAIN/EVM/v1`，两者不能互相冒充。建议 `pq_signMessage` 强制在哈希前加入 DApp 域名和 chainId（类似 EIP-4361） |
+| 跨域重放签名 | 交易签名带 FIPS 205 上下文 `PQCHAIN/TX/v1` 和 chainId；消息签名用 `PQCHAIN/EVM/v1/<chainId>`，两者不能互相冒充。建议 `pq_signMessage` 强制在哈希前加入 DApp 域名和 chainId（类似 EIP-4361） |
 | 金库文件被窃后离线爆破 | Argon2id 64 MiB；创建时要求密码强度；建议使用 BIP39 口令 |
 | 解锁状态下内存泄露 | 秘密只在 Worker，15 分钟自动锁定并销毁 Worker；不存入 `storage.session` |
 | 恶意 RPC 节点 | 内置网络校验 genesis 哈希；签名内容（nonce、金额、收款方）全部在确认页展示，节点只能影响显示的余额，不能改签名内容 |

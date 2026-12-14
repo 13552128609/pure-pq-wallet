@@ -536,7 +536,7 @@ export function installDapp(w) {
         return {
           wallet: "PQ Wallet", version: chrome.runtime.getManifest().version,
           algorithms: ["SLH-DSA-SHAKE-128s"], defaultAlgorithm: "SLH-DSA-SHAKE-128s",
-          accountTypes: ["hd", "imported"], messageContext: "PQCHAIN/EVM/v1",
+          accountTypes: ["hd", "imported"], messageContext: `PQCHAIN/EVM/v1/${(await w.getNetwork()).chainId ?? ""}`,
           messagePrefix: "\u0019PQ-Chain Signed Message:\n",
           lastSignMs: lastPresign?.signMs ?? null,
           methods: ["eth_requestAccounts", "eth_accounts", "eth_chainId", "eth_sendTransaction", "pq_signTransaction",

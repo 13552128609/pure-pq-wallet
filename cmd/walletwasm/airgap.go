@@ -204,7 +204,7 @@ func airgapAssembleMsg(in json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, pubB, err := a.Account.parsed()
+	acc, pubB, err := a.Account.parsed()
 	if err != nil {
 		return nil, err
 	}
@@ -216,8 +216,12 @@ func airgapAssembleMsg(in json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	dom, err := airgap.MessageDomain(acc.Path)
+	if err != nil {
+		return nil, err
+	}
 	pub := pq.PublicKey{Alg: pq.Alg(a.Account.Alg), Bytes: pubB}
-	if !pq.Verify(pub, pqmsg.DomainEVM, m[:], s.Signature) {
+	if !pq.Verify(pub, dom, m[:], s.Signature) {
 		return nil, errors.New("signature does not verify")
 	}
 	return map[string]any{

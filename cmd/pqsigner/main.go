@@ -269,6 +269,9 @@ func describe(r *airgap.Request) {
 		fmt.Fprintf(w, "transaction:  chainId %s, nonce %s\n  to:         %s\n  value:      %s wei\n  max fee:    %s wei (gas %s × %s)\n  data:       %d bytes\n",
 			t.ChainID, t.Nonce, to, orZero(t.Value), fee, t.Gas, t.GasPrice, max(0, (len(t.Data)-2)/2))
 	case airgap.KindMsg:
+		if dom, err := airgap.MessageDomain(r.Path); err == nil {
+			fmt.Fprintf(w, "signing domain: %s (valid only on this chain)\n", dom)
+		}
 		if r.MsgKind == "hash" {
 			fmt.Fprintf(w, "BLIND hash signature (cannot be displayed meaningfully): %s\n", r.Message)
 		} else {

@@ -113,8 +113,11 @@ func TestRoundTrip(t *testing.T) {
 	}
 	ms, _ := ParseSignature(mSig, mid)
 	h := pqmsg.HashText([]byte("登录 nonce 7"))
-	if !pq.Verify(want.Public(), pqmsg.DomainEVM, h[:], ms.Signature) {
-		t.Fatal("message signature does not verify")
+	if !pq.Verify(want.Public(), "PQCHAIN/EVM/v1/7777", h[:], ms.Signature) {
+		t.Fatal("message signature does not verify under the chain's precompile domain")
+	}
+	if pq.Verify(want.Public(), pqmsg.DomainEVM, h[:], ms.Signature) || pq.Verify(want.Public(), pqmsg.Domain(9999), h[:], ms.Signature) {
+		t.Fatal("message signature verifies without the chain id or on another chain")
 	}
 	if pq.Verify(want.Public(), pq.DomainTx, h[:], ms.Signature) {
 		t.Fatal("message signature verifies as a transaction signature")

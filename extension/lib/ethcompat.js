@@ -9,9 +9,19 @@
 
 const ONE32 = "0x" + "00".repeat(31) + "01";
 
+// The node also returns the full SLH-DSA signature as "signature" (about
+// 7.8 KB) for eth_getTransactionByHash; ethers parses a "signature" field as a
+// 65-byte ECDSA signature and throws "invalid raw signature length". It is
+// kept as pqSignature.
 export function normalizeTx(tx) {
-  if (!tx || typeof tx !== "object" || tx.r !== undefined) return tx;
-  return { ...tx, v: "0x1b", r: ONE32, s: ONE32 };
+  if (!tx || typeof tx !== "object") return tx;
+  let out = tx;
+  if (typeof tx.signature === "string" && tx.signature.length !== 132) {
+    const { signature, ...rest } = tx;
+    out = { ...rest, pqSignature: signature };
+  }
+  if (out.r === undefined) out = { ...out, v: "0x1b", r: ONE32, s: ONE32 };
+  return out;
 }
 
 export function normalizeBlock(b) {

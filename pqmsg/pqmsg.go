@@ -1,8 +1,10 @@
 // Package pqmsg defines what pq_signMessage signs.
 //
-// Signatures are made under the FIPS 205 context "PQCHAIN/EVM/v1", the
-// context the chain's verify precompile (0x…0901, Solidity PQVerify) checks,
-// over a 32-byte message:
+// Signatures are made under the FIPS 205 context "PQCHAIN/EVM/v1/<chainId>",
+// the context the chain's verify precompile (0x…0901, Solidity PQVerify)
+// checks on that chain (core.EVMDomain), over a 32-byte message. Binding the
+// chain id means a signature made on one network (devnet 7777, testnet 9999,
+// mainnet 8888) never verifies on another:
 //
 //   - text: keccak256("\x19PQ-Chain Signed Message:\n" || decimal byte length || utf8 bytes)
 //     The prefix keeps a signed text from ever equalling a transaction or a
@@ -20,8 +22,12 @@ import (
 	"golang.org/x/crypto/sha3"
 )
 
-// DomainEVM is the precompile's FIPS 205 context (core.DomainEVM on the chain).
+// DomainEVM is the prefix of the precompile's FIPS 205 context (core.DomainEVM).
 const DomainEVM = "PQCHAIN/EVM/v1"
+
+// Domain is the context the precompile verifies under on chainID
+// (core.EVMDomain on the chain).
+func Domain(chainID uint64) string { return DomainEVM + "/" + strconv.FormatUint(chainID, 10) }
 
 // TextPrefix starts every hashed text message.
 const TextPrefix = "\x19PQ-Chain Signed Message:\n"

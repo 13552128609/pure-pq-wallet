@@ -226,7 +226,7 @@ PQ-Chain has no ECDSA, so `personal_sign` and EIP-712 (`eth_signTypedData`) are 
 
 ![Signing a message](img/manual-en/19-sign-message.png)
 
-Message signatures use a different signing domain from transactions (`PQCHAIN/EVM/v1` plus a fixed prefix), so a signed message can never be used as a transaction. Contracts can verify such a signature with the on-chain precompile `0x…0901` (Solidity library `PQVerify`). In the picture below, the sample contract returns `true`, and `false` after one character is changed.
+Message signatures use a different signing domain from transactions (`PQCHAIN/EVM/v1/<chainId>` plus a fixed prefix), so a signed message can never be used as a transaction. Contracts can verify such a signature with the on-chain precompile `0x…0901` (Solidity library `PQVerify`). In the picture below, the sample contract returns `true`, and `false` after one character is changed.
 
 ![Result of the contract verifying the signature](img/manual-en/20-dapp-result.png)
 

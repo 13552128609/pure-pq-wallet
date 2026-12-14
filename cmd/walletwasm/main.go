@@ -386,9 +386,10 @@ func signMessage(in json.RawMessage) (any, error) {
 	}, nil
 }
 
-// verifyMessage({kind, message, alg, publicKey, signature}) -> bool
+// verifyMessage({chainId, kind, message, alg, publicKey, signature}) -> bool
 func verifyMessage(in json.RawMessage) (any, error) {
 	a, err := parse[struct {
+		ChainID                             uint64 `json:"chainId"`
 		Kind, Message, PublicKey, Signature string
 		Alg                                 uint8
 	}](in)
@@ -407,7 +408,10 @@ func verifyMessage(in json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pq.Verify(pq.PublicKey{Alg: pq.Alg(a.Alg), Bytes: pubB}, pqmsg.DomainEVM, m[:], sig), nil
+	if a.ChainID == 0 {
+		return nil, errors.New("verifyMessage: chainId is required")
+	}
+	return pq.Verify(pq.PublicKey{Alg: pq.Alg(a.Alg), Bytes: pubB}, pqmsg.Domain(a.ChainID), m[:], sig), nil
 }
 
 func message32(kind, msg string) ([32]byte, error) {

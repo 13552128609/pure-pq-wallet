@@ -351,14 +351,17 @@ func RevealMnemonic(vaultJSON []byte, password string) (mnemonic string, hasPass
 	return m, sec.Passphrase != "", err
 }
 
-// SignMessage signs a 32-byte message under the precompile's context
-// (pqmsg.DomainEVM) with the account ref selects on chain.
+// SignMessage signs a 32-byte message under the precompile's context on
+// chain (pqmsg.Domain(chain)) with the account ref selects on chain.
 func (s *Session) SignMessage(chain uint64, ref Ref, msg [32]byte) (*pq.PrivateKey, []byte, error) {
 	k, err := s.Key(chain, ref)
 	if err != nil {
 		return nil, nil, err
 	}
-	sig, err := k.Sign(pqmsg.DomainEVM, msg[:])
+	if chain == 0 {
+		return nil, nil, errors.New("session: message signing needs the chain id")
+	}
+	sig, err := k.Sign(pqmsg.Domain(chain), msg[:])
 	return k, sig, err
 }
 

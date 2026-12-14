@@ -132,6 +132,18 @@ async function run(mode) {
     if (tx.from.toLowerCase() !== acct.address.toLowerCase()) throw new Error("from " + tx.from);
     return `from ${tx.from}, value ${tx.value}`;
   });
+  // Nodes return the full SLH-DSA signature as "signature"; ethers would parse
+  // it as ECDSA ("invalid raw signature length"). Checked with a synthetic
+  // response too, so it is covered whatever the node build returns.
+  await step("tx with an SLH-DSA 'signature' field parses (kept as pqSignature)", async () => {
+    const raw = await rpc("eth_getTransactionByHash", [hash]);
+    const fake = { ...raw, signature: "0x" + "ab".repeat(7856) };
+    const n = normalizeResult("eth_getTransactionByHash", fake);
+    if (n.signature !== undefined || n.pqSignature !== fake.signature) throw new Error("signature not moved");
+    const { Signature } = await import(pathToFileURL(ETHERS).href);
+    Signature.from({ r: n.r, s: n.s, v: n.v });
+    return `node sends signature: ${raw.signature !== undefined ? raw.signature.length / 2 - 1 + " bytes" : "no"}`;
+  });
   await step("getBlock with prefetched transactions", async () => {
     const r = await provider.getTransactionReceipt(hash);
     const b = await provider.getBlock(r.blockNumber, true);

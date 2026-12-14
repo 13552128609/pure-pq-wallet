@@ -214,6 +214,19 @@ func NewMsgRequest(acc ParsedAccount, pub []byte, origin, msgKind, message strin
 	return marshal(&r), id, nil
 }
 
+// MessageDomain is the context a message for the account at path is signed
+// under: the precompile's context on the path's chain (m/5051'/chainId'/…).
+func MessageDomain(path string) (string, error) {
+	p, err := pqhd.ParsePath(path)
+	if err != nil {
+		return "", err
+	}
+	if len(p) < 2 {
+		return "", errors.New("airgap: path has no chain id")
+	}
+	return pqmsg.Domain(uint64(p[1])), nil
+}
+
 // MessageHash is the 32-byte value signed for a message request.
 func MessageHash(msgKind, message string) ([32]byte, error) {
 	var m [32]byte
@@ -303,7 +316,11 @@ func Sign(seed []byte, r *Request) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if sig, err = k.Sign(pqmsg.DomainEVM, m[:]); err != nil {
+		dom, err := MessageDomain(r.Path)
+		if err != nil {
+			return nil, err
+		}
+		if sig, err = k.Sign(dom, m[:]); err != nil {
 			return nil, err
 		}
 	default:
