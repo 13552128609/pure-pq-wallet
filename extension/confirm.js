@@ -144,7 +144,9 @@ function render() {
   $("btn-reject").disabled = submitted;
 }
 
+let finished = false; // approved: the window now shows the outcome
 async function refresh() {
+  if (finished) return;
   try { req = await call("getPending", { id }); render(); }
   catch (e) { $("status").textContent = e.message; $("btn-approve").disabled = true; }
 }
@@ -163,9 +165,56 @@ $("btn-approve").onclick = async () => {
   $("btn-approve").disabled = true;
   $("btn-reject").disabled = true;
   $("status").textContent = req.sign?.state === "signing" ? "等待签名完成后发送…" : "处理中…";
-  try { await call("resolvePending", { id, approve: true, account: chosen }); window.close(); }
-  catch (e) { $("status").textContent = "错误：" + e.message; }
+  try {
+    const r = await call("resolvePending", { id, approve: true, account: chosen });
+    finished = true;
+    if (r?.sent) showSent(r); else window.close();
+  } catch (e) {
+    finished = true;
+    $("status").textContent = "错误：" + e.message;
+    // The request is over (nothing was sent); leave only a way out.
+    $("btn-reject").hidden = true;
+    $("btn-approve").textContent = "关闭";
+    $("btn-approve").disabled = false;
+    $("btn-approve").onclick = () => window.close();
+  }
 };
+
+// The transaction is on the network: say so, then follow it into a block.
+function showSent({ hash, network }) {
+  document.body.classList.add("done");
+  $("kind").textContent = "交易已发送";
+  $("sent").hidden = false;
+  $("sent-title").textContent = "交易已发送";
+  $("sent-hash").textContent = hash;
+  $("status").textContent = "";
+  $("sign").textContent = network ? `已广播到 ${network}` : "";
+  $("btn-copy-hash").onclick = async () => {
+    await navigator.clipboard.writeText(hash);
+    $("btn-copy-hash").textContent = "已复制";
+  };
+  const close = $("btn-approve");
+  close.textContent = "关闭";
+  close.disabled = false;
+  close.onclick = () => window.close();
+  close.focus();
+  let tries = 0;
+  const poll = async () => {
+    try {
+      const rc = await call("getReceipt", { hash });
+      if (rc) {
+        const ok = rc.status === "0x1", block = Number(rc.blockNumber);
+        $("sent-state").textContent = ok ? `已打包进区块 #${block}` : `交易执行失败（区块 #${block}）`;
+        $("sent-title").textContent = $("kind").textContent = ok ? "交易已完成" : "交易执行失败";
+        $("sent").classList.toggle("failed", !ok);
+        return;
+      }
+    } catch { /* node busy: keep trying */ }
+    if (++tries < 120) setTimeout(poll, 1000);
+    else $("sent-state").textContent = "两分钟内未打包，可稍后在账户中查看";
+  };
+  poll();
+}
 $("btn-reject").onclick = async () => {
   try { await call("resolvePending", { id, approve: false }); } finally { window.close(); }
 };

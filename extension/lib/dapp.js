@@ -138,10 +138,12 @@ export function installDapp(w) {
     return run.finally(() => { busyOrigins.delete(rec.origin); queuedByPort.get(rec.port)?.delete(rec); });
   }
 
-  function settle(rec, ok, value) {
+  // keepWindow: the window shows the outcome itself (sent / failed) and the
+  // user closes it.
+  function settle(rec, ok, value, { keepWindow = false } = {}) {
     if (!pending.has(rec.id)) return;
     pending.delete(rec.id);
-    if (rec.windowId != null) chrome.windows.remove(rec.windowId).catch(() => {});
+    if (rec.windowId != null && !keepWindow) chrome.windows.remove(rec.windowId).catch(() => {});
     ok ? rec.resolve(value) : rec.reject(value instanceof RpcError ? value : new RpcError(value));
   }
 
@@ -299,9 +301,15 @@ export function installDapp(w) {
       rec.approvedAt = Date.now();
       try {
         const value = await rec.onApprove({ account });
-        settle(rec, true, value);
+        settle(rec, true, value, { keepWindow: rec.kind === "tx" });
+        // A broadcast transaction: tell the window, which then shows it as sent.
+        if (rec.kind === "tx") {
+          const hash = typeof value === "string" ? value : value?.hash;
+          return { sent: true, hash, chainId: Number(rec.tx?.chainId), network: rec.view.network?.name };
+        }
       } catch (e) {
-        settle(rec, false, e instanceof RpcError ? e : ERR.internal(e.message));
+        settle(rec, false, e instanceof RpcError ? e : ERR.internal(e.message), { keepWindow: true });
+        throw e instanceof RpcError ? new Error(e.message) : e;
       }
       return true;
     },

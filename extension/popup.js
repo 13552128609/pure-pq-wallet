@@ -318,7 +318,7 @@ $("btn-send").onclick = () => busy($("btn-send"), "请在弹出的确认窗口�
   const to = $("to").value.trim();
   if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error("收款地址格式不正确");
   const r = await call("sendTransaction", { to, value: parseCoin($("amount").value) });
-  status(`已发送 ${r.hash}\n签名 ${r.signMs} ms，交易 ${r.size} 字节`);
+  status(`交易已发送：${r.hash}\n签名 ${r.signMs} ms，交易 ${r.size} 字节`);
 });
 
 $("btn-reveal").onclick = () => busy($("btn-reveal"), "验证密码…", async () => {

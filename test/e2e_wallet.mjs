@@ -51,6 +51,7 @@ try {
   const refused = async (type, params) => { try { await call(type, params); return false; } catch { return true; } };
   // Popup sends open the confirmation window (fee, nonce); approve it like a user.
   let sendNo = 0;
+  const sentViews = [];
   const sendApproved = async (params) => {
     const k = `__send${sendNo++}`;
     await page.evaluate(`(window.${k} = chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type: "sendTransaction", params })}), 1)`);
@@ -60,6 +61,15 @@ try {
     await w.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
     const r = await page.evaluate(`window.${k}`);
     if (r?.error) throw new Error(r.error);
+    // The window stays open and says the transaction was sent, with its hash.
+    let after = "";
+    for (let i = 0; i < 50; i++) {
+      after = await w.evaluate("document.getElementById('sent').hidden ? '' : document.getElementById('sent').innerText").catch(() => "");
+      if (after) break;
+      await new Promise((res) => setTimeout(res, 100));
+    }
+    sentViews.push(/交易已(发送|完成)/.test(after) && after.includes(r.ok.hash));
+    await w.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {}); // 关闭
     return { ...r.ok, shown };
   };
   const storage = () => page.evaluate("chrome.storage.local.get(null)");
@@ -98,6 +108,7 @@ try {
   metrics.signMs = sent.signMs;
   metrics.txSize = sent.size;
   check("send from selected account #2", lc(sent.from) === lc(from2), `sign ${sent.signMs} ms, ${sent.size} bytes`);
+  check("confirm window shows the transaction as sent, with its hash", sentViews[0] === true);
   let receipt = null;
   for (let i = 0; i < 30 && !receipt; i++) { await new Promise((r) => setTimeout(r, 1000)); receipt = await call("getReceipt", { hash: sent.hash }); }
   check("included with status 1", receipt?.status === "0x1");

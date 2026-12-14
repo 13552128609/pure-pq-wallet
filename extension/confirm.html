@@ -36,6 +36,17 @@
   <p id="qr-progress" class="muted" aria-live="polite"></p>
 </section>
 
+<section id="sent" class="card sent" hidden>
+  <div class="sent-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2 id="sent-title">交易已发送</h2>
+  <p id="sent-state" class="muted" aria-live="polite">等待打包进区块…</p>
+  <div class="sent-hash">
+    <span class="muted">交易哈希</span>
+    <code id="sent-hash"></code>
+    <button id="btn-copy-hash" class="small secondary">复制</button>
+  </div>
+</section>
+
 <pre id="status" aria-live="polite"></pre>
 </main>
 <footer class="actions">

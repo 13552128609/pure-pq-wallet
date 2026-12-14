@@ -137,6 +137,9 @@ try {
   await cw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
   await waitFor(p, "/已发送/.test(document.getElementById('status').textContent)", 30000);
   await shot(p.sessionId, "13-sent");
+  await waitFor({ evaluate: cw.evaluate }, "/已打包进区块/.test(document.getElementById('sent-state').textContent)", 30000);
+  await shot(cw.sessionId, "29-confirm-sent", 420, 640);
+  await cw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
 
   // 14-15: settings and backup
   await e("(document.querySelector('[data-tab=settings]').click(), 1)");
