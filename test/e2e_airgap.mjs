@@ -8,7 +8,7 @@
 //
 //   BROWSER=chrome|firefox PQ_RPC=... PQ_KEYSTORE=... PQ_KEYSTORE_PASSWORD_FILE=... PQ_CLI=... PQ_SIGNER=... PQ_VERIFIER=... node test/e2e_airgap.mjs
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,7 +46,12 @@ async function receipt(hash) {
 const dir = mkdtempSync(join(tmpdir(), "pqsigner-"));
 const mfile = join(dir, "mnemonic.txt");
 writeFileSync(mfile, SIGNER_MNEMONIC, { mode: 0o600 });
-const signerCLI = (args, input) => execFileSync(process.env.PQ_SIGNER, args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+// The signer keeps its mnemonic in an encrypted vault (pqsigner init); the
+// password comes from the environment because there is no terminal here.
+const signerEnv = { ...process.env, PQSIGNER_HOME: join(dir, "home"), PQ_SIGNER_PASSWORD: "signer-pass-1" };
+const signerCLI = (args, input) => execFileSync(process.env.PQ_SIGNER, args, { input, env: signerEnv, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+signerCLI(["init", "--mnemonic-file", mfile]);
+rmSync(mfile);
 
 const server = await serveDapp({ root: ROOT, ethersFile: ETHERS, port: PORT });
 const browser = await launchBrowser();
@@ -64,7 +69,7 @@ try {
   await call("addNetwork", { rpcUrl: RPC, name: "devnet" });
 
   // ---- pairing with the CLI signer
-  const pairText = signerCLI(["accounts", "--mnemonic-file", mfile, "--chain", "7777", "--count", "2"]);
+  const pairText = signerCLI(["accounts", "--chain", "7777", "--count", "2"]);
   metrics.pairingFrames = pairText.trim().split("\n").length;
   const pair = await browser.openPage(base + "pair.html");
   await pair.evaluate(`(document.getElementById("text").value = ${JSON.stringify(pairText)}, document.getElementById("btn-paste").click(), 1)`);
@@ -108,7 +113,7 @@ try {
     const r = jsQR(d.data, d.width, d.height); return r && r.data; })()`);
   check("QR on screen decodes to the request", !!decoded && view.req.split("\n").includes(decoded), decoded?.slice(0, 40));
   const t0 = Date.now();
-  const sigText = signerCLI(["sign", "--mnemonic-file", mfile, "--yes"], view.req);
+  const sigText = signerCLI(["sign", "--yes"], view.req);
   metrics.cliSignMs = Date.now() - t0;
   metrics.signatureFrames = sigText.trim().split("\n").length;
   const ps = await paste(s1.w, sigText);
@@ -169,7 +174,7 @@ try {
     const mw = await browser.waitForPage("/confirm.html");
     for (let i = 0; i < 100; i++) { if (await mw.evaluate("document.getElementById('qr-request').value.length > 0")) break; await sleep(100); }
     const mreq = await mw.evaluate("document.getElementById('qr-request').value");
-    const msig = signerCLI(["sign", "--mnemonic-file", mfile, "--yes"], mreq);
+    const msig = signerCLI(["sign", "--yes"], mreq);
     check("message signature accepted", (await paste(mw, msig)).includes("完整签名"));
     await mw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
     const m = await page.evaluate("window.pm");

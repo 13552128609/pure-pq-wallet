@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package termpw
 
 import (
 	"os"
@@ -43,6 +43,6 @@ func readSecret(f *os.File) (line string, ok bool, err error) {
 		unix.IoctlSetTermios(fd, unix.TCSETS, old)
 		os.Stderr.WriteString("\n") // the user's Enter was not echoed
 	}()
-	line, err = readLine(f)
+	line, err = ReadLine(f)
 	return line, true, err
 }
