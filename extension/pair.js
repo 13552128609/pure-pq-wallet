@@ -23,21 +23,23 @@ async function feed(lines) {
     decoder ??= await call("urStart", { type: "pq-accounts" });
     const r = await call("urPart", { id: decoder, part: line });
     $("status").textContent = r.done ? t("已收到，正在保存…") : t("已收到 {0}/{1} 段", r.solved, r.total);
+    $("status").classList.add("working");
     if (r.done) {
       finished = true;
       stopScan?.();
       const p = await call("pairAirgap", { payload: r.payload });
+      $("status").classList.remove("working");
       $("status").textContent = t("已连接签名器“{0}”（指纹 {1}），新增 {2} 个账户，链 {3}。可以关闭此页。", p.device, p.fingerprint, p.added, p.chains.join(", "));
       $("result").dataset.added = String(p.added);
     }
   }
 }
 
-$("btn-paste").onclick = () => feed($("text").value.split(/\s+/)).catch((e) => { $("status").textContent = t("错误：{0}", e.message); });
+$("btn-paste").onclick = () => feed($("text").value.split(/\s+/)).catch((e) => { $("status").classList.remove("working"); $("status").textContent = t("错误：{0}", e.message); });
 $("btn-scan").onclick = async () => {
   try {
     $("video").hidden = false;
-    stopScan = await startScanner($("video"), (t) => feed([t]).catch((e) => { $("status").textContent = t("错误：{0}", e.message); }));
+    stopScan = await startScanner($("video"), (txt) => feed([txt]).catch((e) => { $("status").classList.remove("working"); $("status").textContent = t("错误：{0}", e.message); }));
   } catch (e) {
     $("video").hidden = true;
     $("status").textContent = t("无法打开摄像头：{0}。可以改用粘贴文本。", e.message);

@@ -234,3 +234,31 @@ body.popup.in-tab { width: 100%; max-width: 520px; margin: 0 auto; min-height: 1
 .token button.del:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
 .btn-row + .panel-title { margin-top: 18px; }
 #token-import { margin-top: 8px; }
+
+/* a network that has never been reached */
+.net.off .dot, .net.cur.off .dot { background: var(--muted); box-shadow: none; }
+.net-error { color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+
+/* ---- progress indicators (CSS only: the text of the element is unchanged) ----
+   .spinner       an inline spinning ring
+   .working       an element whose text is in progress: ring before the text
+   button.busy    a button whose action is running: ring before the label
+   .loading       a centred placeholder while a page loads its data */
+@keyframes pq-spin { to { transform: rotate(360deg); } }
+@keyframes pq-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.spinner, .working::before, button.busy::before {
+  content: ""; display: inline-block; flex: none; width: 1em; height: 1em; box-sizing: border-box;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: pq-spin .75s linear infinite; vertical-align: -.15em; margin-right: .5em;
+}
+.working { animation: pq-pulse 1.6s ease-in-out infinite; }
+button.busy { cursor: progress; }
+button.icon.busy::before { margin: 0; }
+button.icon.busy svg { display: none; }
+#status.working { color: var(--muted); }
+.loading { display: flex; align-items: center; justify-content: center; gap: 2px; color: var(--muted); padding: 28px 0; }
+.loading .spinner { width: 18px; height: 18px; color: var(--brand); }
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .working::before, button.busy::before { animation-duration: 2.5s; }
+  .working { animation: none; }
+}

@@ -22,7 +22,7 @@
   <button id="btn-unlock">解锁</button>
 </section>
 
-<section id="body" class="card"></section>
+<section id="body" class="card"><div class="loading"><span class="spinner"></span><span>正在读取请求…</span></div></section>
 
 <section id="qr" class="card" hidden>
   <h3>用二维码签名器签名</h3>
@@ -40,7 +40,7 @@
 <section id="sent" class="card sent" hidden>
   <div class="sent-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
   <h2 id="sent-title">交易已发送</h2>
-  <p id="sent-state" class="muted" aria-live="polite">等待打包进区块…</p>
+  <p id="sent-state" class="muted working" aria-live="polite">等待打包进区块…</p>
   <div class="sent-hash">
     <span class="muted">交易哈希</span>
     <code id="sent-hash"></code>

@@ -385,12 +385,30 @@ const actions = {
     return net;
   },
 
+  // connectNetwork({id}): first contact with a network that has no chainId
+  // yet (the built-in local devnet): handshake and record chainId + genesis.
+  async connectNetwork({ id }) {
+    const networks = await getNetworks();
+    const net = networks.find((n) => n.id === id);
+    if (!net) throw new Error(t("未知网络"));
+    if (net.chainId) return net;
+    let h;
+    try { h = await handshake(net.rpcUrl); }
+    catch (e) { throw new Error(t("无法连接 {0}：{1}", net.rpcUrl, e.message)); }
+    Object.assign(net, h);
+    await store.set({ networks });
+    const { networkId } = await store.get("networkId");
+    if ((networkId ?? networks[0].id) === net.id && await isUnlocked()) await ensureHD(net);
+    return net;
+  },
+
   async switchNetwork({ id }) {
     const networks = await getNetworks();
     const net = networks.find((n) => n.id === id);
     if (!net) throw new Error(t("未知网络"));
     if (net.chainId) await verifyNetwork(net);
     await store.set({ networkId: id });
+    if (!net.chainId) { try { return await actions.connectNetwork({ id }); } catch { /* shown as not connected, with a retry button */ } }
     if (net.chainId && await isUnlocked()) await ensureHD(net);
     return net;
   },
@@ -642,7 +660,7 @@ const dapp = installDapp({
 Object.assign(actions, dapp.confirmActions);
 
 // Actions after which connected sites may see different accounts or chain.
-const STATE_CHANGING = new Set(["unlock", "lock", "createVault", "resetWallet", "selectAccount", "addAccount",
+const STATE_CHANGING = new Set(["unlock", "connectNetwork", "lock", "createVault", "resetWallet", "selectAccount", "addAccount",
   "switchNetwork", "addNetwork", "removeNetwork", "importKeystore", "removeImported", "pairAirgap", "removeQRAccount", "pairNative"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

@@ -9,6 +9,8 @@
 import { normalizeResult } from "./ethcompat.js";
 import { t as tr, ready as i18nReady } from "./i18n.js";
 import { formatUnits } from "./erc20.js";
+import { decodeCall, formatValue } from "./abi.js";
+import { BUILTIN_ABI } from "./abi_builtin.js";
 
 export const ERR = {
   rejected: (m = tr("用户拒绝了请求")) => ({ code: 4001, message: m }),
@@ -185,6 +187,7 @@ export function installDapp(w) {
       to: to ?? "", value, data,
     };
     rec.view.tx = describeTx(rec.tx, rec.account.address);
+    describeAbi(rec.view.tx, rec.tx);
     await describeToken(rec.view.tx, network.chainId);
     if (rec.account.type === "native") {
       // Native helper: the same request payload, signed by pqwallet-host; still pre-signed.
@@ -232,6 +235,26 @@ export function installDapp(w) {
       return signed;
     }, (e) => { rec.signState = "error"; rec.signError = e.message; throw e; });
     rec.presign.catch(() => {});
+  }
+
+  // Calls to the built-in contract methods (lib/abi_builtin.js: PQ-Chain's
+  // contracts and common standards), matched by selector on any address:
+  // method name, argument names and decoded values. transfer / approve /
+  // transferFrom keep the SELECTORS reading above (token units, approve warning).
+  function describeAbi(v, tx) {
+    if (!v.to || !tx.data || tx.data.length < 10 || SELECTORS[v.selector]) return;
+    const fn = BUILTIN_ABI[v.selector];
+    if (!fn) return;
+    v.call = fn.signature;
+    let decoded;
+    try { decoded = decodeCall(fn, tx.data); }
+    catch (e) { v.warning = tr("调用数据与方法 {0} 不符，钱包无法解析：{1}", fn.signature, e.message); return; }
+    v.args = decoded.map((a, i) => [tr("{0}（{1}）", a.name || "#" + i, a.type), formatValue(a.value)]);
+    v.rawArgs = decoded.map((a) => ({ type: /^uint\d*$/.test(a.type) ? "uint" : a.type, value: typeof a.value === "bigint" ? a.value.toString() : a.value }));
+    v.warning = null;
+    if (fn.name === "setApprovalForAll" && decoded[1]?.value === true) v.warning = tr("全部授权：对方可以转走你在该合约上的全部 NFT");
+    if (fn.name === "transferOwnership" || fn.name === "renounceOwnership") v.warning = tr("该调用会转移或放弃合约的管理权");
+    if (fn.name === "multicall") v.warning = tr("批量调用：钱包无法逐个显示其中包含的操作");
   }
 
   // A call to a token the user added (Tokens list): name the token and show

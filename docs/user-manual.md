@@ -205,13 +205,18 @@ You can see and disconnect connected sites under "Settings" → "Connected sites
 
 ### 7.2 Transactions started by a site
 
-When a site starts a transaction, the confirmation window is the same as in section 6, and the "From" row shows the site address. For a contract call, the "Contract" row shows the address of the contract being called (for example a token contract). For common token operations, the wallet decodes each parameter. For example, the token transfer below shows the method `transfer(address,uint256)`, the real recipient and the amount. Amounts are shown in the token's base units: for a token with 18 decimals, 1 token is shown as 1 followed by 18 zeros.
+When a site starts a transaction, the confirmation window is the same as in section 6, and the "From" row shows the site address. For a contract call, the "Contract" row shows the address of the contract being called (for example a token contract). For common token operations, the wallet decodes each parameter. For example, the token transfer below shows the method `transfer(address,uint256)`, the real recipient and the amount. If the token has been imported in the Tokens list, amounts are shown in token units (such as "2.5 qUSDT"); otherwise they are shown in base units: for a token with 18 decimals, 1 token is shown as 1 followed by 18 zeros.
+
+The wallet has the method definitions (ABIs) of the PQ-Chain contracts (PQToken, TokenFactory, PQVerifyDemo) and of common standards (ERC-20 mint/burn/permit and others, ERC-721, ERC-1155, Ownable, Pausable, multicall) built in; nothing needs to be imported. For these methods the confirmation window shows the method signature and each argument's name, type and decoded value; for example `createToken(string,string,uint256)` shows `name (string) "Moon Coin"`, `symbol (string) "MOON"`, `supply (uint256) 1000`. Methods are recognised by their signature, on any contract address and network.
 
 ![A token transfer started by a site](img/manual-en/18-dapp-token-transfer.png)
 
 Pay special attention to these warnings:
 
 - **Unlimited approval**: when an `approve` amount is unlimited, the wallet shows a red warning. The contract will be able to take your entire balance of that token.
+- **Approval for all**: `setApprovalForAll(…, true)` lets the operator move all your NFTs in that contract.
+- **Transferring or giving up contract ownership**: `transferOwnership` / `renounceOwnership`.
+- **Batch call**: the wallet cannot show the operations inside a `multicall` one by one.
 - **Unknown contract method**: the wallet cannot tell what the call does. Confirm only if you fully trust the site.
 - **Sign transaction (no broadcast)**: once the site has the signed transaction, it can broadcast it at any time.
 

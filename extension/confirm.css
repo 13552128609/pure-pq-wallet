@@ -39,3 +39,9 @@ textarea { font-family: var(--mono); font-size: 11.5px; }
 .sent .sent-hash { margin-top: 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .sent code { font-size: 12px; word-break: break-all; text-align: center; }
 body.done #body, body.done #qr, body.done #unlock, body.done #btn-reject { display: none; }
+
+/* pre-signing state in the footer */
+footer.actions #sign.ready { color: var(--ok); }
+footer.actions #sign.ready::before { content: "✓"; font-weight: 700; margin-right: .4em; }
+footer.actions #sign.failed { color: var(--danger); }
+

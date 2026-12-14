@@ -272,6 +272,57 @@ try {
     check("send page offers qUSDT", await popup.evaluate(`[...document.getElementById("send-asset").options].some(o => o.textContent === "qUSDT")`));
   }
 
+  // ---- built-in ABIs: PQ-Chain contract methods are decoded with names and values, on any address
+  {
+    const W = (h) => h.padStart(64, "0");
+    const str = (txt) => { const h = Buffer.from(txt).toString("hex"); return W((h.length / 2).toString(16)) + h.padEnd(Math.ceil(h.length / 64) * 64, "0"); };
+    const shownFor = async (data) => {
+      const k = `__abi${sendNo++}`;
+      await page.evaluate(`(window.${k} = chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type: "sendTransaction", params: { to: RECIPIENT, data, from: hd[0].address } })}), 1)`);
+      const w = await browser.waitForPage("/confirm.html");
+      let text = "";
+      for (let i = 0; i < 100 && !/调用/.test(text); i++) { text = await w.evaluate("document.getElementById('body').innerText").catch(() => ""); await new Promise((r) => setTimeout(r, 100)); }
+      await w.evaluate("(document.getElementById('btn-reject').click(), 1)").catch(() => {});
+      const r = await page.evaluate(`window.${k}`);
+      return { text, rejected: !!r?.error };
+    };
+    // TokenFactory.createToken("Moon Coin", "MOON", 1000)
+    const create = await shownFor("0x5b060530" + W("60") + W("a0") + W((1000).toString(16)) + str("Moon Coin") + str("MOON"));
+    check("built-in ABI decodes TokenFactory.createToken with names and values",
+      create.text.includes("createToken(string,string,uint256)") && create.text.includes('"Moon Coin"') && create.text.includes('"MOON"')
+      && /supply（uint256）\s*1000/.test(create.text) && !/未知合约方法/.test(create.text) && create.rejected, create.text.replace(/\s+/g, " ").slice(0, 400));
+    // ERC-721 setApprovalForAll(operator, true) is decoded and warned about
+    const all = await shownFor("0xa22cb465" + W(RECIPIENT.slice(2).toLowerCase()) + W("1"));
+    check("setApprovalForAll(true) is decoded with a warning", /setApprovalForAll\(address,bool\)/.test(all.text) && /approved（bool）\s*true/.test(all.text) && /全部 NFT/.test(all.text), all.text.replace(/\s+/g, " ").slice(0, 300));
+    const unknown = await shownFor("0xdeadbeef" + W("1"));
+    check("a method outside the built-in ABIs is still flagged as unknown", /未知合约方法/.test(unknown.text), unknown.text.replace(/\s+/g, " ").slice(-120));
+  }
+
+  // ---- a network that was never connected (like the built-in local devnet) connects on demand
+  {
+    const RPC_URL = process.env.PQ_RPC;
+    const { networks } = await page.evaluate(`chrome.storage.local.get("networks")`);
+    await page.evaluate(`chrome.storage.local.set({ networks: ${JSON.stringify([...networks, { id: "fresh", name: "fresh", rpcUrl: RPC_URL }])} })`);
+    const n = await call("connectNetwork", { id: "fresh" });
+    check("connectNetwork records chainId and genesis of a never-connected network", n.chainId === 7777 && /^0x[0-9a-f]{64}$/.test(n.genesisHash ?? ""), JSON.stringify(n).slice(0, 120));
+    await page.evaluate(`chrome.storage.local.set({ networks: ${JSON.stringify([...networks, { id: "dead", name: "dead", rpcUrl: "http://127.0.0.1:9/" }])} })`);
+    const why = await call("connectNetwork", { id: "dead" }).then(() => "", (e) => e.message);
+    check("connectNetwork explains an unreachable node", /^无法连接 http:\/\/127\.0\.0\.1:9\//.test(why), why);
+    await page.evaluate(`chrome.storage.local.set({ networks: ${JSON.stringify(networks)} })`);
+  }
+  // ---- Tab fills the suggested value into an empty field
+  await popup.evaluate(`(document.querySelector("[data-tab=network]").click(), 1)`);
+  const tabbed = await popup.evaluate(`(() => {
+    const f = document.getElementById("net-name"), r = document.getElementById("net-rpc");
+    f.value = ""; r.value = "";
+    for (const el of [f, r]) el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    const out = [f.value, r.value];
+    f.value = "keep"; f.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    out.push(f.value); f.value = ""; r.value = "";
+    return out;
+  })()`);
+  check("Tab in an empty field fills in the suggestion, typed text is kept", tabbed[0] === "PQ-Chain 测试网" && tabbed[1] === "http://127.0.0.1:8545" && tabbed[2] === "keep", JSON.stringify(tabbed));
+
   // ---- language: the browser here is Chinese ("auto"); switch to English and back
   check("UI follows the browser language (Chinese)", await popup.evaluate(`document.documentElement.lang === "zh-CN" && /发送/.test(document.querySelector('[data-tab=send]').textContent)`));
   await call("lock");

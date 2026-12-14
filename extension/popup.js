@@ -15,13 +15,24 @@ async function call(type, params) {
   return r.ok;
 }
 
-function status(text, isError = false) { $("status").textContent = text; $("status").classList.toggle("error", isError); }
+function status(text, isError = false, working = false) {
+  $("status").textContent = text;
+  $("status").classList.toggle("error", isError);
+  $("status").classList.toggle("working", working && !!text);
+}
 const statusError = (e) => status(t("错误：{0}", e.message), true);
 
+// busy(btn, label, fn): run fn with the button disabled and spinning, the
+// label shown as an in-progress status until fn reports its own result.
 async function busy(btn, label, fn) {
   btn.disabled = true;
-  status(label);
-  try { await fn(); } catch (e) { statusError(e); } finally { btn.disabled = false; }
+  btn.classList.add("busy");
+  status(label, false, true);
+  try { await fn(); } catch (e) { statusError(e); } finally {
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    $("status").classList.remove("working");
+  }
 }
 
 function show(view) {
@@ -130,6 +141,7 @@ async function render() {
   if (!state.hasVault) return show("setup");
   if (!state.unlocked) return show("locked");
   show("main");
+  autoConnect();
   renderAccounts();
   renderTokens();
   renderNetworks();
@@ -309,10 +321,32 @@ function renderAccounts() {
   }));
 }
 
+// A network without a chainId (the built-in local devnet) has never been
+// reached: try it once per popup opening; on failure show why and offer 连接.
+const netError = {};
+let autoTried = false;
+function autoConnect() {
+  if (autoTried || state.network.chainId) return;
+  autoTried = true;
+  connectNet(state.network.id, false);
+}
+async function connectNet(id, report) {
+  try {
+    await call("connectNetwork", { id });
+    delete netError[id];
+    await render();
+    if (report) status(t("已连接 {0}（chainId {1}）", t(state.network.name), state.network.chainId));
+  } catch (e) {
+    netError[id] = e.message;
+    renderNetworks();
+    if (report) statusError(e);
+  }
+}
+
 function renderNetworks() {
   $("networks").replaceChildren(...state.networks.map((n) => {
     const row = document.createElement("div");
-    row.className = "row net" + (n.id === state.network.id ? " cur" : "");
+    row.className = "row net" + (n.id === state.network.id ? " cur" : "") + (n.chainId ? "" : " off");
     const main = document.createElement("div");
     main.className = "grow";
     main.append(Object.assign(document.createElement("div"), { textContent: t(n.name) }));
@@ -320,7 +354,13 @@ function renderNetworks() {
     sub.className = "muted";
     sub.textContent = n.chainId ? `chainId ${n.chainId} · ${n.rpcUrl}` : t("{0}（未连接）", n.rpcUrl);
     main.append(sub);
+    if (!n.chainId && netError[n.id]) main.append(Object.assign(document.createElement("div"), { className: "net-error", textContent: netError[n.id] }));
     row.append(Object.assign(document.createElement("span"), { className: "dot" }), main);
+    if (!n.chainId) {
+      const go = Object.assign(document.createElement("button"), { className: "small", textContent: t("连接") });
+      go.onclick = () => busy(go, t("连接中…"), () => connectNet(n.id, true));
+      row.append(go);
+    }
     if (state.networks.length > 1) {
       const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: t("删除") });
       del.onclick = () => busy(del, "", async () => { await call("removeNetwork", { id: n.id }); await render(); });
@@ -471,6 +511,17 @@ $("btn-reset").onclick = () => busy($("btn-reset"), t("删除中…"), async () 
   await render();
   status(t("钱包已从本浏览器删除"));
 });
+
+// Fields with a suggestion (data-suggest, shown in the placeholder): Tab in
+// the empty field fills it in; a second Tab moves on as usual.
+for (const el of document.querySelectorAll("input[data-suggest]")) {
+  el.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab" || e.shiftKey || el.value) return;
+    e.preventDefault();
+    el.value = t(el.dataset.suggest);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
 
 // Language: 跟随浏览器 / 中文 / English (Settings). Changing it reloads the page.
 getLangPref().then((p) => { $("lang-select").value = p; });

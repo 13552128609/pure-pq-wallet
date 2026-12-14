@@ -19,6 +19,12 @@ async function call(type, params) {
 
 const KIND = { connect: "连接网站", tx: "发送交易", signTx: "签名交易（不广播）", message: "签名消息", switch: "切换网络", addChain: "添加网络" };
 const err = (e) => t("错误：{0}", e.message);
+// A centred spinner with a line of text, while data is on its way.
+function loading(text) {
+  const d = Object.assign(document.createElement("div"), { className: "loading" });
+  d.append(Object.assign(document.createElement("span"), { className: "spinner" }), Object.assign(document.createElement("span"), { textContent: text }));
+  return d;
+}
 
 function coin(wei) {
   const w = BigInt(wei);
@@ -55,6 +61,7 @@ async function submitParts(lines) {
   for (const line of lines.map((l) => l.trim()).filter(Boolean)) {
     r = await call("qrSubmit", { id, part: line });
     $("qr-progress").textContent = r.done ? t("已收到完整签名，签名有效") : t("已收到 {0}/{1} 段", r.solved, r.total);
+    $("qr-progress").classList.toggle("working", !r.done);
     if (r.done) break;
   }
   if (r?.done) { stopScan?.(); stopScan = null; $("qr-video").hidden = true; await refresh(); }
@@ -103,7 +110,7 @@ function render() {
     }
   } else if (req.kind === "tx" || req.kind === "signTx") {
     const tx = v.tx;
-    if (!tx) { body.textContent = req.unlocked ? t("正在准备交易…") : t("解锁后显示交易详情。"); }
+    if (!tx) { if (req.unlocked) body.append(loading(t("正在准备交易…"))); else body.textContent = t("解锁后显示交易详情。"); }
     else {
       body.append(dl([
         [t("网络"), t("{0}（chainId {1}）", v.network.name, v.network.chainId)],
@@ -143,6 +150,9 @@ function render() {
     : s.state === "signing" ? t("正在后台预签名…（可以先阅读交易内容）")
     : s.state === "done" ? t("签名已就绪（{0} ms），确认后立即发送", s.ms)
     : s.state === "error" ? t("签名失败：{0}", s.error) : "";
+  $("sign").classList.toggle("working", s.state === "qr" || s.state === "signing");
+  $("sign").classList.toggle("ready", s.state === "done");
+  $("sign").classList.toggle("failed", s.state === "error");
   $("btn-approve").disabled = submitted || !req.unlocked || (req.view.qrParts && s.state !== "done");
   $("btn-reject").disabled = submitted;
 }
@@ -168,12 +178,18 @@ $("btn-approve").onclick = async () => {
   $("btn-approve").disabled = true;
   $("btn-reject").disabled = true;
   $("status").textContent = req.sign?.state === "signing" ? t("等待签名完成后发送…") : t("处理中…");
+  $("status").classList.add("working");
+  $("btn-approve").classList.add("busy");
   try {
     const r = await call("resolvePending", { id, approve: true, account: chosen });
     finished = true;
+    $("status").classList.remove("working");
+    $("btn-approve").classList.remove("busy");
     if (r?.sent) showSent(r); else window.close();
   } catch (e) {
     finished = true;
+    $("status").classList.remove("working");
+    $("btn-approve").classList.remove("busy");
     $("status").textContent = err(e);
     // The request is over (nothing was sent); leave only a way out.
     $("btn-reject").hidden = true;
@@ -208,13 +224,14 @@ function showSent({ hash, network }) {
       if (rc) {
         const ok = rc.status === "0x1", block = Number(rc.blockNumber);
         $("sent-state").textContent = ok ? t("已打包进区块 #{0}", block) : t("交易执行失败（区块 #{0}）", block);
+        $("sent-state").classList.remove("working");
         $("sent-title").textContent = $("kind").textContent = ok ? t("交易已完成") : t("交易执行失败");
         $("sent").classList.toggle("failed", !ok);
         return;
       }
     } catch { /* node busy: keep trying */ }
     if (++tries < 120) setTimeout(poll, 1000);
-    else $("sent-state").textContent = t("两分钟内未打包，可稍后在账户中查看");
+    else { $("sent-state").textContent = t("两分钟内未打包，可稍后在账户中查看"); $("sent-state").classList.remove("working"); }
   };
   poll();
 }

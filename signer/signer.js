@@ -16,10 +16,12 @@ async function core(method, params = {}) {
   if ("error" in r) throw new Error(r.error);
   return r.ok;
 }
-const status = (t) => { $("status").textContent = t; };
+const status = (text) => { $("status").textContent = text; };
 async function busy(btn, label, fn) {
-  btn.disabled = true; status(label);
-  try { await fn(); } catch (e) { status(t("错误：{0}", e.message)); } finally { btn.disabled = false; }
+  btn.disabled = true; btn.classList.add("busy"); status(label); $("status").classList.toggle("working", !!label);
+  try { await fn(); } catch (e) { status(t("错误：{0}", e.message)); } finally {
+    btn.disabled = false; btn.classList.remove("busy"); $("status").classList.remove("working");
+  }
 }
 const vault = () => { try { return localStorage.getItem(VAULT_KEY); } catch { return null; } };
 function show(v) { for (const x of ["setup", "locked", "main"]) $("v-" + x).hidden = x !== v; }
@@ -136,7 +138,7 @@ $("btn-scan").onclick = async () => {
   resetRequest(); sigAnim?.stop(); $("sig-out").hidden = true;
   try {
     $("video").hidden = false;
-    stopScan = await startScanner($("video"), (t) => feed([t]).catch((e) => status(t("错误：{0}", e.message))));
+    stopScan = await startScanner($("video"), (txt) => feed([txt]).catch((e) => status(t("错误：{0}", e.message))));
   } catch (e) { $("video").hidden = true; status(t("无法打开摄像头：{0}", e.message)); }
 };
 $("btn-reject").onclick = () => { resetRequest(); status(t("已拒绝")); };
