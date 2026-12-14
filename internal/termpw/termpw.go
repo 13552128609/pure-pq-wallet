@@ -70,3 +70,6 @@ func ReadLine(f *os.File) (string, error) {
 	}
 	return strings.TrimSpace(string(b)), nil
 }
+
+// IsTerminal reports whether f is a terminal (Linux only; false elsewhere).
+func IsTerminal(f *os.File) bool { return isTerminal(f) }

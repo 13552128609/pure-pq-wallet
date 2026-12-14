@@ -46,3 +46,8 @@ func readSecret(f *os.File) (line string, ok bool, err error) {
 	line, err = ReadLine(f)
 	return line, true, err
 }
+
+func isTerminal(f *os.File) bool {
+	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TCGETS)
+	return err == nil
+}

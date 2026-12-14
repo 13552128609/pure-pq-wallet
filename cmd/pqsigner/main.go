@@ -1,8 +1,9 @@
 // Command pqsigner is an offline signer for PQ Wallet's QR / text air-gap
 // protocol (package airgap). Run it on a machine that is never online.
 //
-//	pqsigner init --mnemonic-file F
-//	    encrypts the mnemonic into the signer's vault (Argon2id + AES-256-GCM,
+//	pqsigner init --generate [--words 24]   or   pqsigner init --mnemonic-file F
+//	    generates a mnemonic (shown once on the terminal, never written in
+//	    plaintext) or reads F, and encrypts it into the signer's vault (Argon2id + AES-256-GCM,
 //	    the same format as the wallet and the web signer); delete F afterwards
 //	pqsigner accounts --chain 7777 [--count 5] [--from 0]
 //	    prints the pairing UR (ur:pq-accounts/...) to scan or paste into the wallet
@@ -31,6 +32,7 @@ import (
 
 	"github.com/wanchain/pure-pq-chain/crypto/pq"
 	"github.com/wanchain/pure-pq-wallet/airgap"
+	"github.com/wanchain/pure-pq-wallet/internal/newmnemonic"
 	"github.com/wanchain/pure-pq-wallet/internal/termpw"
 	"github.com/wanchain/pure-pq-wallet/pqhd"
 	"github.com/wanchain/pure-pq-wallet/session"
@@ -75,14 +77,13 @@ func vaultPath() string { return filepath.Join(home(), "vault.json") }
 func cmdInit(args []string) error {
 	fs := flag.NewFlagSet("init", flag.ExitOnError)
 	mf := fs.String("mnemonic-file", "", "file holding the BIP39 mnemonic (delete it afterwards)")
+	gen := fs.Bool("generate", false, "generate a new mnemonic, show it once on the terminal; no plaintext file")
+	words := fs.Int("words", 24, "with --generate: 12, 15, 18, 21 or 24 words")
 	fs.Parse(args)
-	if *mf == "" {
-		return errors.New("--mnemonic-file required")
-	}
 	if _, err := os.Stat(vaultPath()); err == nil {
 		return fmt.Errorf("%s already exists", vaultPath())
 	}
-	m, err := os.ReadFile(*mf)
+	m, err := newmnemonic.Get(*mf, *gen, *words)
 	if err != nil {
 		return err
 	}
@@ -109,7 +110,9 @@ func cmdInit(args []string) error {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "vault written to", vaultPath())
-	fmt.Fprintln(os.Stderr, "now delete the mnemonic file, e.g. shred -u", *mf)
+	if *mf != "" {
+		fmt.Fprintln(os.Stderr, "now delete the mnemonic file, e.g. shred -u", *mf)
+	}
 	return nil
 }
 

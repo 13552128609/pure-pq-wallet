@@ -29,6 +29,7 @@ import (
 
 	"github.com/wanchain/pure-pq-chain/crypto/pq"
 	"github.com/wanchain/pure-pq-wallet/airgap"
+	"github.com/wanchain/pure-pq-wallet/internal/newmnemonic"
 	"github.com/wanchain/pure-pq-wallet/internal/termpw"
 	"github.com/wanchain/pure-pq-wallet/session"
 )
@@ -76,12 +77,14 @@ func main() {
 
 func cmdInit(args []string) error {
 	fs := flag.NewFlagSet("init", flag.ExitOnError)
-	mf := fs.String("mnemonic-file", "", "BIP39 mnemonic file")
+	mf := fs.String("mnemonic-file", "", "BIP39 mnemonic file (delete it afterwards)")
+	gen := fs.Bool("generate", false, "generate a new mnemonic, show it once on the terminal; no plaintext file")
+	words := fs.Int("words", 24, "with --generate: 12, 15, 18, 21 or 24 words")
 	fs.Parse(args)
 	if _, err := os.Stat(vaultPath()); err == nil {
 		return fmt.Errorf("%s already exists", vaultPath())
 	}
-	m, err := os.ReadFile(*mf)
+	m, err := newmnemonic.Get(*mf, *gen, *words)
 	if err != nil {
 		return err
 	}

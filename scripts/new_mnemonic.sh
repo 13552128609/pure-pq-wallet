@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Generate a new BIP39 mnemonic on this machine (cmd/pqmnemonic).
+# Generate a new BIP39 mnemonic on this machine (cmd/pqmnemonic) into a file.
+#
+# Prefer `pqsigner init --generate` / `pqwallet-host init --generate`: they
+# show the words once and encrypt them directly, with no plaintext file.
+# Use this script when you need the mnemonic as a file (e.g. for a tmpfs
+# such as /dev/shm, or to feed several tools).
 #
 #   scripts/new_mnemonic.sh [FILE] [pqmnemonic flags...]
 #

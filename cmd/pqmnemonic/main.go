@@ -17,7 +17,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/wanchain/pure-pq-chain/crypto/pq"
 	"github.com/wanchain/pure-pq-wallet/bip39"
@@ -81,17 +80,5 @@ func generate(n int) (string, error) {
 	if n < 12 || n > 24 || n%3 != 0 {
 		return "", errors.New("--words must be 12, 15, 18, 21 or 24")
 	}
-	entropy := make([]byte, n/3*4)
-	if _, err := rand.Read(entropy); err != nil {
-		return "", err
-	}
-	defer clear(entropy)
-	m, err := bip39.NewMnemonic(entropy)
-	if err != nil {
-		return "", err
-	}
-	if !bip39.Valid(m) || len(strings.Fields(m)) != n {
-		return "", errors.New("internal error: generated mnemonic does not validate")
-	}
-	return m, nil
+	return bip39.Generate(n, rand.Reader)
 }

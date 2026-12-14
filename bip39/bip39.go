@@ -11,6 +11,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"golang.org/x/text/unicode/norm"
@@ -133,4 +134,18 @@ func Seed(mnemonic, passphrase string) []byte {
 		panic("bip39: pbkdf2: " + err.Error())
 	}
 	return seed
+}
+
+// Generate returns a new mnemonic of n words (12, 15, 18, 21 or 24) from the
+// entropy source r; pass crypto/rand.Reader.
+func Generate(n int, r io.Reader) (string, error) {
+	if n < 12 || n > 24 || n%3 != 0 {
+		return "", ErrWordCount
+	}
+	entropy := make([]byte, n/3*4)
+	defer clear(entropy)
+	if _, err := io.ReadFull(r, entropy); err != nil {
+		return "", err
+	}
+	return NewMnemonic(entropy)
 }
