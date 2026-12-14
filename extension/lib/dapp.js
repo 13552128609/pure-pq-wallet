@@ -8,6 +8,7 @@
 
 import { normalizeResult } from "./ethcompat.js";
 import { t as tr, ready as i18nReady } from "./i18n.js";
+import { formatUnits } from "./erc20.js";
 
 export const ERR = {
   rejected: (m = tr("用户拒绝了请求")) => ({ code: 4001, message: m }),
@@ -184,6 +185,7 @@ export function installDapp(w) {
       to: to ?? "", value, data,
     };
     rec.view.tx = describeTx(rec.tx, rec.account.address);
+    await describeToken(rec.view.tx, network.chainId);
     if (rec.account.type === "native") {
       // Native helper: the same request payload, signed by pqwallet-host; still pre-signed.
       const q = await w.core("airgapTxRequest", { account: rec.account, origin: rec.origin, tx: rec.tx });
@@ -232,6 +234,18 @@ export function installDapp(w) {
     rec.presign.catch(() => {});
   }
 
+  // A call to a token the user added (Tokens list): name the token and show
+  // amounts in its units instead of base units.
+  async function describeToken(v, chainId) {
+    if (!v.to || !v.args) return;
+    const { tokens } = await w.store.get("tokens");
+    const tk = ((tokens ?? {})[chainId] ?? []).find((x) => x.address === v.to.toLowerCase());
+    if (!tk) return;
+    v.token = { symbol: tk.symbol, address: tk.address };
+    v.args = v.args.map(([label, val], i) => (v.rawArgs[i].type === "uint"
+      ? [label, `${formatUnits(v.rawArgs[i].value, tk.decimals, tk.decimals)} ${tk.symbol}`] : [label, val]));
+  }
+
   function describeTx(tx, from) {
     const fee = BigInt(tx.gas) * BigInt(tx.gasPrice);
     const v = { from, to: tx.to || null, value: BigInt(tx.value).toString(), gas: BigInt(tx.gas).toString(),
@@ -245,10 +259,11 @@ export function installDapp(w) {
         v.call = known.name;
         const words = known.args.length;
         if (tx.data.length === 10 + 64 * words) {
-          v.args = known.args.map(([label, type], i) => {
+          v.rawArgs = known.args.map(([, type], i) => {
             const word = tx.data.slice(10 + 64 * i, 10 + 64 * (i + 1));
-            return [label, type === "address" ? "0x" + word.slice(24) : BigInt("0x" + word).toString() + tr("（最小单位）")];
+            return { type, value: type === "address" ? "0x" + word.slice(24) : BigInt("0x" + word).toString() };
           });
+          v.args = known.args.map(([label], i) => [label, v.rawArgs[i].type === "address" ? v.rawArgs[i].value : v.rawArgs[i].value + tr("（最小单位）")]);
           const last = BigInt("0x" + tx.data.slice(10 + 64 * (words - 1)));
           if (known.approve && last >= (1n << 255n)) v.warning = tr("无限额度授权：该合约可以转走你在此代币上的全部余额");
         } else {

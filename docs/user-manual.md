@@ -125,6 +125,22 @@ The "Accounts" list shows all accounts on the current network (Account #0, #1, â
 
 PQ-Chain addresses look like Ethereum addresses (`0x` plus 40 hex digits), but they are computed from an SLH-DSA public key. The same recovery phrase gives different addresses on different networks (chainIds). This stops a signature made for one chain from being used on another.
 
+### 5.1 Tokens (such as qUSDT)
+
+The wallet can show, receive and send ERC-20 tokens such as qUSDT. Tokens are kept per network.
+
+**Import a token**: in the "Tokens" card at the bottom of the "Accounts" page, open "Import token", enter the token's **contract address** and click "Import token". The wallet reads the token's symbol (such as qUSDT), name and decimals from the chain and then lists the current account's balance. It refuses, with the reason, an address in the wrong format, an address with no contract, a contract that is not an ERC-20 token, or a token that is already in the list. The bin icon next to a token removes it from the list (the balance on chain is not affected).
+
+> Get token contract addresses only from trusted sources (the project's website, a block explorer). Anyone can deploy a token that also calls itself qUSDT; the wallet can only show the name the contract declares.
+
+![The token list after importing qUSDT](img/manual-en/30-tokens.png)
+
+**Receive tokens**: tokens use the same address as PQC. Copy the address or show the QR code on the "Receive" page.
+
+**Send tokens**: on the "Send" page choose the token under "Asset", enter the recipient address and the amount (in that token), and click "Sign and send". The confirmation window shows "Token qUSDT (0xâ€¦)" and the amount in the token (such as "2.5 qUSDT"); the fee is still paid in PQC. Token transfers started by a website are shown the same way, as long as the token has been imported.
+
+![Choosing qUSDT on the Send page](img/manual-en/31-send-token.png)
+
 ---
 
 ## 6. Example: send a transfer

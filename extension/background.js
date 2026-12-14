@@ -1,6 +1,7 @@
 import { installDapp } from "./lib/dapp.js";
 import { parseRpcUrl } from "./lib/rpcurl.js";
 import { t, ready as i18nReady } from "./lib/i18n.js";
+import { SEL, encodeBalanceOf, encodeTransfer, decodeUint, decodeString } from "./lib/erc20.js";
 
 // PQ Wallet service worker: routes requests, talks to the RPC node and keeps
 // non-secret state. Secrets never enter this context: signing happens in the
@@ -483,6 +484,80 @@ const actions = {
     const acc = await findAccount(network, from);
     touch();
     return dapp.internalSend({ account: acc, to, value: "0x" + BigInt(value).toString(16), data });
+  },
+
+  // ---- ERC-20 tokens (per network; stored as tokens[chainId] = [{address, symbol, name, decimals}])
+
+  // tokenInfo({address}): read name / symbol / decimals from the contract.
+  async tokenInfo({ address }) {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(address ?? "")) throw new Error(t("代币合约地址格式不正确"));
+    const network = await getNetwork();
+    if (!network.chainId) throw new Error(t("请先连接网络"));
+    const code = await rpc("eth_getCode", [address, "latest"]);
+    if (!code || code === "0x") throw new Error(t("该地址上没有合约"));
+    const call = (data) => rpc("eth_call", [{ to: address, data }, "latest"]);
+    let symbol, decimals, name = "";
+    try {
+      symbol = decodeString(await call(SEL.symbol));
+      decimals = Number(decodeUint(await call(SEL.decimals)));
+      await call(encodeBalanceOf(address)); // must answer balanceOf
+    } catch {
+      throw new Error(t("该合约不是 ERC-20 代币（无法读取 symbol / decimals / balanceOf）"));
+    }
+    try { name = decodeString(await call(SEL.name)); } catch { /* name is optional */ }
+    if (!symbol || symbol.length > 32 || !(decimals >= 0 && decimals <= 36)) throw new Error(t("代币的 symbol 或 decimals 不合理"));
+    return { address: address.toLowerCase(), symbol, name, decimals, chainId: network.chainId };
+  },
+
+  async listTokens() {
+    const network = await getNetwork();
+    const { tokens } = await store.get("tokens");
+    return (tokens ?? {})[network.chainId] ?? [];
+  },
+
+  async addToken({ address }) {
+    const info = await actions.tokenInfo({ address });
+    const { tokens } = await store.get("tokens");
+    const all = tokens ?? {};
+    const list = all[info.chainId] ?? [];
+    if (list.some((x) => x.address === info.address)) throw new Error(t("该代币已在列表中"));
+    list.push({ address: info.address, symbol: info.symbol, name: info.name, decimals: info.decimals });
+    all[info.chainId] = list;
+    await store.set({ tokens: all });
+    return info;
+  },
+
+  async removeToken({ address }) {
+    const network = await getNetwork();
+    const { tokens } = await store.get("tokens");
+    const all = tokens ?? {};
+    all[network.chainId] = (all[network.chainId] ?? []).filter((x) => x.address !== String(address).toLowerCase());
+    await store.set({ tokens: all });
+    return true;
+  },
+
+  // tokenBalances({owner}) -> [{address, symbol, name, decimals, balance}] (balance null if unreadable)
+  async tokenBalances({ owner }) {
+    const list = await actions.listTokens();
+    return Promise.all(list.map(async (tk) => {
+      try { return { ...tk, balance: decodeUint(await rpc("eth_call", [{ to: tk.address, data: encodeBalanceOf(owner) }, "latest"])).toString() }; }
+      catch { return { ...tk, balance: null }; }
+    }));
+  },
+
+  // sendToken({token, to, amount, from}): amount in base units; opens the
+  // confirmation window like sendTransaction.
+  async sendToken({ token, to, amount, from }) {
+    await requireUnlocked();
+    const network = await getNetwork();
+    await verifyNetwork(network);
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to ?? "")) throw new Error(t("收款地址格式不正确"));
+    const tk = (await actions.listTokens()).find((x) => x.address === String(token).toLowerCase());
+    if (!tk) throw new Error(t("未知代币"));
+    if (!(BigInt(amount) > 0n)) throw new Error(t("金额必须大于 0"));
+    const acc = await findAccount(network, from);
+    touch();
+    return dapp.internalSend({ account: acc, to: tk.address, value: "0x0", data: encodeTransfer(to, amount) });
   },
 
   async getReceipt({ hash }) { return rpc("eth_getTransactionReceipt", [hash]); },

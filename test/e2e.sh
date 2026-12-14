@@ -62,10 +62,13 @@ export PQ_PASSWORD=$(cat "$D/password.txt")
 ACCT0=$(python3 -c "import json;print([v for v in json.load(open('$ROOT/pqhd/testdata/pqhd-v1.json')) if v['name']=='abandon-128s-acct0'][0]['address'])")
 PQ_TOKEN=$("$WORK/bin/pqwallet" token deploy --rpc "$RPC" --key "$KS" --name "Test PQ Token" --symbol TPQ --supply 1000000 | sed -n 's/^token: \(0x[0-9a-fA-F]*\).*/\1/p')
 "$WORK/bin/pqwallet" token transfer --rpc "$RPC" --key "$KS" --token "$PQ_TOKEN" --to "$ACCT0" --amount 1000 >/dev/null
+# qUSDT for the wallet's token list (import by address, balance, send).
+PQ_QUSDT=$("$WORK/bin/pqwallet" token deploy --rpc "$RPC" --key "$KS" --name "Quantum USDT" --symbol qUSDT --supply 1000000 | sed -n 's/^token: \(0x[0-9a-fA-F]*\).*/\1/p')
+"$WORK/bin/pqwallet" token transfer --rpc "$RPC" --key "$KS" --token "$PQ_QUSDT" --to "$ACCT0" --amount 500 >/dev/null
 PQ_VERIFIER=$("$WORK/bin/pqwallet" deploy --rpc "$RPC" --key "$KS" --artifact "$CHAIN/contracts/build/PQVerifyDemo.json" | sed -n 's/^contract: \(0x[0-9a-fA-F]*\).*/\1/p')
 unset PQ_PASSWORD
-export PQ_TOKEN PQ_VERIFIER
-say "token $PQ_TOKEN, PQVerifyDemo $PQ_VERIFIER"
+export PQ_TOKEN PQ_QUSDT PQ_VERIFIER
+say "token $PQ_TOKEN, qUSDT $PQ_QUSDT, PQVerifyDemo $PQ_VERIFIER"
 
 rc=0
 for B in ${BROWSERS:-chrome firefox}; do

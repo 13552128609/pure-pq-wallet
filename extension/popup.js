@@ -4,6 +4,7 @@
 import { parseRpcUrl } from "./lib/rpcurl.js";
 import { drawQR } from "./lib/qr.js";
 import { t, ready as i18nReady, translateDOM, getLangPref, setLangPref } from "./lib/i18n.js";
+import { parseUnits, formatUnits } from "./lib/erc20.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -130,10 +131,65 @@ async function render() {
   if (!state.unlocked) return show("locked");
   show("main");
   renderAccounts();
+  renderTokens();
   renderNetworks();
   renderSites();
   renderDash();
 }
+
+// ---- tokens (ERC-20) of the current network, balances of the selected account
+let tokenList = []; // [{address, symbol, name, decimals, balance}]
+
+async function renderTokens() {
+  const box = $("tokens");
+  const cur = state.accounts.find((a) => a.address === state.selected);
+  if (!state.network.chainId || !cur) { box.textContent = t("尚未连接网络"); tokenList = []; renderSendAssets(); return; }
+  tokenList = await call("tokenBalances", { owner: cur.address }).catch(() => []);
+  renderSendAssets();
+  if (!tokenList.length) { box.replaceChildren(Object.assign(document.createElement("p"), { className: "muted", textContent: t("还没有代币。在下方输入代币合约地址导入。") })); return; }
+  box.replaceChildren(...tokenList.map((tk) => {
+    const row = document.createElement("div");
+    row.className = "row token";
+    row.title = `${tk.name || tk.symbol}\n${tk.address}`;
+    const icon = Object.assign(document.createElement("span"), { className: "token-icon", textContent: tk.symbol.slice(0, 1).toUpperCase() });
+    const info = Object.assign(document.createElement("div"), { className: "grow acct-info" });
+    const l1 = Object.assign(document.createElement("div"), { className: "acct-line" });
+    l1.append(Object.assign(document.createElement("span"), { className: "acct-name", textContent: tk.symbol }),
+      Object.assign(document.createElement("span"), { className: "bal", textContent: tk.balance == null ? "?" : `${formatUnits(tk.balance, tk.decimals)} ${tk.symbol}` }));
+    const l2 = Object.assign(document.createElement("div"), { className: "acct-line" });
+    const sub = Object.assign(document.createElement("span"), { className: "acct-namebox" });
+    sub.append(Object.assign(document.createElement("span"), { className: "addr", textContent: short(tk.address) }));
+    const del = iconButton("del", t("移除此代币"), ICON_REMOVE);
+    del.onclick = () => busy(del, "", async () => { await call("removeToken", { address: tk.address }); await renderTokens(); });
+    l2.append(sub, del);
+    info.append(l1, l2);
+    row.append(icon, info);
+    return row;
+  }));
+}
+
+// Send page: PQC or one of the tokens.
+function renderSendAssets() {
+  const sel = $("send-asset"), keep = sel.value;
+  sel.replaceChildren(Object.assign(document.createElement("option"), { value: "", textContent: "PQC" }),
+    ...tokenList.map((tk) => Object.assign(document.createElement("option"), { value: tk.address, textContent: tk.symbol })));
+  if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+  updateSendAsset();
+}
+function updateSendAsset() {
+  const tk = tokenList.find((x) => x.address === $("send-asset").value);
+  $("amount-label").textContent = t("金额（{0}）", tk ? tk.symbol : "PQC");
+  $("send-balance").textContent = tk && tk.balance != null ? t("可用：{0} {1}", formatUnits(tk.balance, tk.decimals, tk.decimals), tk.symbol) : "";
+}
+$("send-asset").onchange = updateSendAsset;
+
+$("btn-token-add").onclick = () => busy($("btn-token-add"), t("读取代币信息…"), async () => {
+  const info = await call("addToken", { address: $("token-addr").value.trim() });
+  $("token-addr").value = "";
+  $("token-import").open = false;
+  await renderTokens();
+  status(t("已导入代币 {0}（{1}，{2} 位小数）", info.symbol, info.name || info.symbol, info.decimals));
+});
 
 function accountName(a) {
   return a.type === "imported" ? t("导入账户") : a.type === "qr" ? t("二维码账户 #{0}", a.index) : a.type === "native" ? t("本机助手 #{0}", a.index) : t("账户 #{0}", a.index);
@@ -319,6 +375,15 @@ $("btn-discover").onclick = () => busy($("btn-discover"), t("扫描中（每个�
 $("btn-send").onclick = () => busy($("btn-send"), t("请在弹出的确认窗口中核对手续费后确认…"), async () => {
   const to = $("to").value.trim();
   if (!/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error(t("收款地址格式不正确"));
+  const tk = tokenList.find((x) => x.address === $("send-asset").value);
+  if (tk) {
+    let amount;
+    try { amount = parseUnits($("amount").value, tk.decimals); } catch { throw new Error(t("金额格式不正确")); }
+    const r = await call("sendToken", { token: tk.address, to, amount: amount.toString() });
+    status(t("交易已发送：{0}\n签名 {1} ms，交易 {2} 字节", r.hash, r.signMs, r.size));
+    renderTokens();
+    return;
+  }
   const r = await call("sendTransaction", { to, value: parseCoin($("amount").value) });
   status(t("交易已发送：{0}\n签名 {1} ms，交易 {2} 字节", r.hash, r.signMs, r.size));
 });

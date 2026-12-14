@@ -126,6 +126,21 @@ try {
   await sleep(300);
   await shot(p.sessionId, "28-receive");
 
+  // 30-31: import qUSDT by its contract address; send page with qUSDT
+  if (process.env.PQ_QUSDT) {
+    await e("(document.querySelector('[data-tab=accounts]').click(), 1)");
+    await e(`(document.getElementById('token-import').open = true, document.getElementById('token-addr').value = ${JSON.stringify(process.env.PQ_QUSDT)}, 1)`);
+    await e("(document.getElementById('btn-token-add').click(), 1)");
+    await waitFor(p, "/qUSDT/.test(document.getElementById('tokens').textContent)", 30000);
+    await e("(document.getElementById('tokens').scrollIntoView(), 1)");
+    await sleep(500);
+    await shot(p.sessionId, "30-tokens", 360, 1000);
+    await e("(document.querySelector('[data-tab=send]').click(), 1)");
+    await e(`(document.getElementById('send-asset').value = ${JSON.stringify(process.env.PQ_QUSDT.toLowerCase())}, document.getElementById('send-asset').dispatchEvent(new Event('change')), document.getElementById('to').value = ${JSON.stringify(RECIPIENT)}, document.getElementById('amount').value = "10", 1)`);
+    await shot(p.sessionId, "31-send-token");
+    await e("(document.getElementById('send-asset').value = '', document.getElementById('send-asset').dispatchEvent(new Event('change')), 1)");
+  }
+
   // 10-13: send a transaction from the popup
   await e("(document.querySelector('[data-tab=send]').click(), 1)");
   await e(`(document.getElementById('to').value = ${JSON.stringify(RECIPIENT)}, document.getElementById('amount').value = "1.5", 1)`);

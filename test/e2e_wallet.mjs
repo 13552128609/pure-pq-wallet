@@ -52,9 +52,9 @@ try {
   // Popup sends open the confirmation window (fee, nonce); approve it like a user.
   let sendNo = 0;
   const sentViews = [];
-  const sendApproved = async (params) => {
+  const sendApproved = async (params, type = "sendTransaction") => {
     const k = `__send${sendNo++}`;
-    await page.evaluate(`(window.${k} = chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type: "sendTransaction", params })}), 1)`);
+    await page.evaluate(`(window.${k} = chrome.runtime.sendMessage(${JSON.stringify({ target: "background", type, params })}), 1)`);
     const w = await browser.waitForPage("/confirm.html");
     for (let i = 0; i < 100; i++) { if (await w.evaluate("/签名已就绪/.test(document.getElementById('sign').textContent)")) break; await new Promise((r) => setTimeout(r, 100)); }
     const shown = await w.evaluate("document.getElementById('body').innerText");
@@ -238,10 +238,39 @@ try {
   metrics.unlockAgainMs = again.unlockMs;
   check("unlock again keeps 3 discovered accounts", (await call("getState")).accounts.length === 3, `${again.unlockMs} ms`);
 
+  // ---- ERC-20 tokens: import qUSDT by contract address, balance, send
+  const QUSDT = process.env.PQ_QUSDT;
+  if (QUSDT) {
+    const err = async (type, params) => call(type, params).then(() => "", (e) => e.message);
+    check("token import: bad address refused", /格式不正确/.test(await err("addToken", { address: "0x1234" })));
+    check("token import: address without a contract refused", /没有合约/.test(await err("addToken", { address: RECIPIENT })));
+    const info = await call("addToken", { address: QUSDT });
+    check("token import reads symbol and decimals", info.symbol === "qUSDT" && info.decimals === 18 && info.name === "Quantum USDT", JSON.stringify(info));
+    check("token import: duplicate refused", /已在列表中/.test(await err("addToken", { address: QUSDT.toUpperCase().replace("0X", "0x") })));
+    const bal = async (owner) => BigInt((await call("tokenBalances", { owner })).find((x) => x.symbol === "qUSDT").balance);
+    const before = await bal(hd[0].address), rBefore = await bal(RECIPIENT);
+    check("token balance shown for the account", before > 0n && before <= 500n * 10n ** 18n, String(before));
+    const tsent = await sendApproved({ token: QUSDT, to: RECIPIENT, amount: (25n * 10n ** 17n).toString(), from: hd[0].address }, "sendToken");
+    check("token transfer confirmation names the token and amount", /qUSDT/.test(tsent.shown) && /2\.5 qUSDT/.test(tsent.shown), tsent.shown.replace(/\s+/g, " ").slice(0, 200));
+    let rc = null;
+    for (let i = 0; i < 30 && !rc; i++) { await new Promise((r) => setTimeout(r, 1000)); rc = await call("getReceipt", { hash: tsent.hash }); }
+    check("token transfer included; balances move by 2.5 qUSDT", rc?.status === "0x1" && await bal(hd[0].address) === before - 25n * 10n ** 17n && await bal(RECIPIENT) === rBefore + 25n * 10n ** 17n);
+    check("token transfer: zero amount refused", /大于 0/.test(await err("sendToken", { token: QUSDT, to: RECIPIENT, amount: "0", from: hd[0].address })));
+  }
+
   // ---- popup renders the account list
+  await call("selectAccount", { address: hd[0].address });
   const popup = await browser.openPage(base + "popup.html");
   await new Promise((r) => setTimeout(r, 1500));
   check("popup lists accounts", await popup.evaluate(`[...document.querySelectorAll("#accounts .row")].some(r => r.title.includes(${JSON.stringify(hd[0].address)}))`));
+  if (QUSDT) {
+    const want = BigInt((await call("tokenBalances", { owner: hd[0].address })).find((x) => x.symbol === "qUSDT").balance);
+    const frac = (want % 10n ** 18n).toString().padStart(18, "0").slice(0, 6).replace(/0+$/, "");
+    const wantText = `${want / 10n ** 18n}${frac ? "." + frac : ""} qUSDT`;
+    const tokensText = await popup.evaluate(`document.getElementById("tokens").textContent`);
+    check("popup lists qUSDT with its balance", tokensText.includes(wantText), `${tokensText} / want ${wantText}`);
+    check("send page offers qUSDT", await popup.evaluate(`[...document.getElementById("send-asset").options].some(o => o.textContent === "qUSDT")`));
+  }
 
   // ---- language: the browser here is Chinese ("auto"); switch to English and back
   check("UI follows the browser language (Chinese)", await popup.evaluate(`document.documentElement.lang === "zh-CN" && /发送/.test(document.querySelector('[data-tab=send]').textContent)`));

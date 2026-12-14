@@ -87,14 +87,24 @@
         <button id="btn-add">添加账户</button>
         <button id="btn-discover" class="secondary">扫描已用账户</button>
       </div>
+      <div class="panel-title">代币</div>
+      <div class="card">
+        <div id="tokens"></div>
+        <details id="token-import"><summary>导入代币</summary>
+          <label>代币合约地址<input id="token-addr" spellcheck="false" autocomplete="off" placeholder="0x…"></label>
+          <button id="btn-token-add" class="block secondary">导入代币</button>
+        </details>
+      </div>
     </div>
 
     <div id="t-send" hidden>
       <div class="panel-title">发送</div>
       <div class="card">
         <div class="row" style="padding-top:0"><span class="muted">从</span><span id="send-from" class="addr"></span></div>
+        <label>资产<select id="send-asset"><option value="">PQC</option></select></label>
         <label>收款地址<input id="to" spellcheck="false" autocomplete="off" placeholder="0x…"></label>
-        <label>金额（PQC）<input id="amount" inputmode="decimal" value="0"></label>
+        <label><span id="amount-label">金额（PQC）</span><input id="amount" inputmode="decimal" value="0"></label>
+        <p id="send-balance" class="muted"></p>
         <button id="btn-send" class="block">签名并发送</button>
       </div>
     </div>

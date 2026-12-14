@@ -108,8 +108,9 @@ function render() {
       body.append(dl([
         [t("网络"), t("{0}（chainId {1}）", v.network.name, v.network.chainId)],
         [t("发送方"), tx.from],
-        [t(tx.create ? "操作" : tx.dataBytes ? "合约" : "接收方"), tx.create ? t("部署新合约") : tx.to],
-        [t("金额"), coin(tx.value)],
+        tx.token ? [t("代币合约"), `${tx.token.symbol}（${tx.token.address}）`]
+          : [t(tx.create ? "操作" : tx.dataBytes ? "合约" : "接收方"), tx.create ? t("部署新合约") : tx.to],
+        ...(tx.token && tx.value === "0" ? [] : [[t("金额"), coin(tx.value)]]),
         [t("调用"), tx.call ?? (tx.dataBytes ? t("{0}（{1} 字节数据）", tx.selector ?? "", tx.dataBytes) : null)],
         ...(tx.args ?? []).map(([k, val]) => [t(k), val]),
         [t("Gas 上限"), tx.gas],

@@ -134,7 +134,7 @@ summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .words:empty { display: none; }
 
 /* status line: a toast pinned to the bottom of the view */
-#status { margin: 0; font: inherit; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+#status { margin: 0; font: inherit; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; /* long hashes wrap; words stay whole */ }
 #status:empty { display: none; }
 #status:not(:empty) {
   position: sticky; bottom: 10px; z-index: 5; margin: 12px 0 10px; padding: 10px 12px; border-radius: 8px;
@@ -222,3 +222,15 @@ body.popup.in-tab { width: 100%; max-width: 520px; margin: 0 auto; min-height: 1
 .net .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
 .net.cur .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
 .net .grow > div:first-child { font-weight: 500; }
+
+/* ---- tokens ---- */
+.token-icon { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  font-weight: 700; color: #fff; background: linear-gradient(135deg, #26a17b, #1a7f60); }
+.token .acct-name { font-weight: 600; }
+.token .bal { font-weight: 600; white-space: nowrap; font-size: 12.5px; flex: none; }
+.token .addr { color: var(--muted); }
+.token button.icon { width: 22px; height: 22px; flex: none; color: var(--muted); }
+.token button.icon svg { width: 14px; height: 14px; }
+.token button.del:hover:not(:disabled) { color: var(--danger); background: var(--danger-soft); }
+.btn-row + .panel-title { margin-top: 18px; }
+#token-import { margin-top: 8px; }
