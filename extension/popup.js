@@ -189,6 +189,17 @@ async function copyText(text) {
   if (!ok) throw new Error("浏览器不允许写入剪贴板");
 }
 
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_REMOVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+function iconButton(cls, label, svg) {
+  const b = document.createElement("button");
+  b.className = "icon " + cls;
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.innerHTML = svg;
+  return b;
+}
+
 function renderAccounts() {
   const box = $("accounts");
   if (!state.network.chainId) {
@@ -196,39 +207,45 @@ function renderAccounts() {
     return;
   }
   box.replaceChildren(...state.accounts.map((a) => {
+    // Two fixed lines, whatever the account type or balance:
+    //   [avatar]  账户 #0 [tag]              999.98 PQC
+    //             0xf9D1…1F38 [copy]                [remove]
     const row = document.createElement("div");
     row.className = "row acct" + (a.address === state.selected ? " sel" : "");
     row.title = `${a.address}\n${a.path ?? "导入的 keystore 账户"}`;
-    const main = document.createElement("div");
-    main.className = "grow";
-    const name = Object.assign(document.createElement("div"), { className: "acct-name", textContent: accountName(a) });
+    const info = Object.assign(document.createElement("div"), { className: "grow acct-info" });
+    const l1 = Object.assign(document.createElement("div"), { className: "acct-line" });
+    const name = Object.assign(document.createElement("span"), { className: "acct-name", textContent: a.type === "imported" ? "导入账户" : `账户 #${a.index}` });
     const kind = { imported: "导入", qr: "二维码", native: "本机助手" }[a.type];
-    if (kind) name.append(Object.assign(document.createElement("span"), { className: "tag", textContent: kind }));
-    const addr = Object.assign(document.createElement("div"), { className: "addr", textContent: short(a.address) });
-    main.append(name, addr);
-    const bal = Object.assign(document.createElement("div"), { className: "bal", textContent: "…" });
+    const nameBox = Object.assign(document.createElement("span"), { className: "acct-namebox" });
+    nameBox.append(name);
+    if (kind && a.type !== "imported") nameBox.append(Object.assign(document.createElement("span"), { className: "tag", textContent: kind }));
+    const bal = Object.assign(document.createElement("span"), { className: "bal", textContent: "…" });
     call("getBalance", { address: a.address }).then((b) => { bal.textContent = `${formatCoin(b)} PQC`; }, () => { bal.textContent = ""; });
-    const copy = document.createElement("button");
-    copy.className = "icon copy";
-    copy.title = "复制地址";
-    copy.setAttribute("aria-label", "复制地址");
-    copy.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+    l1.append(nameBox, bal);
+    const l2 = Object.assign(document.createElement("div"), { className: "acct-line" });
+    const addrBox = Object.assign(document.createElement("span"), { className: "acct-namebox" });
+    const addr = Object.assign(document.createElement("span"), { className: "addr", textContent: short(a.address) });
+    const copy = iconButton("copy", "复制地址", ICON_COPY);
     copy.onclick = (e) => { e.stopPropagation(); copyAddress(a.address); };
-    row.append(avatar(a.address), main, bal, copy);
+    addrBox.append(addr, copy);
+    l2.append(addrBox);
     if (a.type === "qr" || a.type === "native") {
-      const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
+      const del = iconButton("del", "移除此账户", ICON_REMOVE);
       del.onclick = (e) => { e.stopPropagation(); busy(del, "", async () => { await call("removeQRAccount", { address: a.address }); await render(); }); };
-      row.append(del);
+      l2.append(del);
     }
     if (a.type === "imported") {
-      const del = Object.assign(document.createElement("button"), { className: "small secondary", textContent: "移除" });
+      const del = iconButton("del", "移除此账户", ICON_REMOVE);
       del.onclick = (e) => {
         e.stopPropagation();
         const password = prompt("移除导入账户需要钱包密码。移除后只能用原 keystore 再导入。");
         if (password) busy(del, "移除中…", async () => { await call("removeImported", { address: a.address, password }); await render(); status("已移除"); });
       };
-      row.append(del);
+      l2.append(del);
     }
+    info.append(l1, l2);
+    row.append(avatar(a.address), info);
     row.onclick = async () => { await call("selectAccount", { address: a.address }); await render(); };
     return row;
   }));
@@ -329,6 +346,12 @@ if (inToolbarPopup) {
 } else {
   document.body.classList.add("in-tab");
 }
+// Expand: open the wallet in a normal browser tab (more room; dialogs work).
+$("btn-expand").hidden = !inToolbarPopup;
+$("btn-expand").onclick = () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
+  window.close();
+};
 
 $("btn-import").onclick = () => busy($("btn-import"), "导入中…", async () => {
   const file = $("ks-file").files[0];
