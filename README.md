@@ -7,6 +7,7 @@ PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本�
 - PQHD v1 派生规范：[docs/pqhd-v1.md](docs/pqhd-v1.md)
 - 组件之间的关系：[docs/组件之间的关系.md](docs/组件之间的关系.md)
 - 离线签名器工作原理：[docs/离线签名器工作原理.md](docs/离线签名器工作原理.md)
+- 本机签名助手工作原理：[docs/本机签名助手工作原理.md](docs/本机签名助手工作原理.md)
 - M1 结果与实测数据：[docs/m1.md](docs/m1.md)
 - M2 结果：[docs/m2.md](docs/m2.md)
 - M3 结果（DApp 接口、预签名）：[docs/m3.md](docs/m3.md)
