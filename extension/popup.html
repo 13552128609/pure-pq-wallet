@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" href="icons/icon32.png">
 <title>PQ Wallet</title>
+<script src="lib/theme.js"></script>
 <link rel="stylesheet" href="popup.css">
 </head>
 <body class="popup">
@@ -166,6 +167,20 @@
 
       <div class="card">
         <h3>其他</h3>
+        <label>语言 / Language
+          <select id="lang-select">
+            <option value="auto">跟随浏览器</option>
+            <option value="zh" data-no-i18n>中文</option>
+            <option value="en" data-no-i18n>English</option>
+          </select>
+        </label>
+        <label>外观
+          <select id="theme-select">
+            <option value="auto">跟随系统</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </select>
+        </label>
         <button id="btn-lock" class="secondary block">锁定</button>
         <details><summary>从本浏览器删除钱包</summary>
           <p class="warn">删除前请确认已备份助记词；导入的 keystore 账户不能用助记词恢复，需另行导出。</p>

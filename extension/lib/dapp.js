@@ -7,12 +7,13 @@
 // away if the user rejects.
 
 import { normalizeResult } from "./ethcompat.js";
+import { t as tr, ready as i18nReady } from "./i18n.js";
 
 export const ERR = {
-  rejected: (m = "用户拒绝了请求") => ({ code: 4001, message: m }),
-  unauthorized: (m = "该网站尚未连接钱包") => ({ code: 4100, message: m }),
+  rejected: (m = tr("用户拒绝了请求")) => ({ code: 4001, message: m }),
+  unauthorized: (m = tr("该网站尚未连接钱包")) => ({ code: 4100, message: m }),
   unsupported: (m) => ({ code: 4200, message: m }),
-  disconnected: (m = "钱包未连接到网络") => ({ code: 4900, message: m }),
+  disconnected: (m = tr("钱包未连接到网络")) => ({ code: 4900, message: m }),
   unknownChain: (m) => ({ code: 4902, message: m }),
   invalid: (m) => ({ code: -32602, message: m }),
   internal: (m) => ({ code: -32603, message: m }),
@@ -84,7 +85,7 @@ export function installDapp(w) {
     const accts = await accountsFor(origin);
     if (!accts.length) fail(ERR.unauthorized());
     const want = (from ?? accts[0]).toLowerCase();
-    if (!accts.some((a) => a.toLowerCase() === want)) fail(ERR.unauthorized("该账户未授权给此网站"));
+    if (!accts.some((a) => a.toLowerCase() === want)) fail(ERR.unauthorized(tr("该账户未授权给此网站")));
     return w.findAccount(await w.getNetwork(), want);
   }
 
@@ -125,12 +126,12 @@ export function installDapp(w) {
   // dropped if the page goes away before its window opens.
   function confirm(rec) {
     if (rec.origin !== INTERNAL_ORIGIN && busyOrigins.has(rec.origin)) {
-      fail({ code: -32002, message: "该网站已有一个等待确认的请求" });
+      fail({ code: -32002, message: tr("该网站已有一个等待确认的请求") });
     }
     busyOrigins.add(rec.origin);
     if (rec.port) { if (!queuedByPort.has(rec.port)) queuedByPort.set(rec.port, new Set()); queuedByPort.get(rec.port).add(rec); }
     const run = queue.then(async () => {
-      if (rec.cancelled) fail(ERR.rejected("网页已关闭，请求已取消"));
+      if (rec.cancelled) fail(ERR.rejected(tr("网页已关闭，请求已取消")));
       if (rec.prepare) await rec.prepare();
       return openConfirm(rec);
     });
@@ -175,9 +176,9 @@ export function installDapp(w) {
     // A malicious node could quote a price that turns the whole balance into fees.
     const minPrice = BigInt(network.minGasPrice ?? 0) || 10n ** 9n;
     if (gasPrice > minPrice * MAX_PRICE_MULTIPLE) {
-      fail(ERR.invalid(`gas 价格 ${gasPrice} wei 超过链最低价的 ${MAX_PRICE_MULTIPLE} 倍，已拒绝（节点可能异常）`));
+      fail(ERR.invalid(tr("gas 价格 {0} wei 超过链最低价的 {1} 倍，已拒绝（节点可能异常）", gasPrice, MAX_PRICE_MULTIPLE)));
     }
-    if (BigInt(gas) > MAX_GAS || BigInt(gas) < 21000n) fail(ERR.invalid(`gas 上限 ${BigInt(gas)} 不合理，已拒绝`));
+    if (BigInt(gas) > MAX_GAS || BigInt(gas) < 21000n) fail(ERR.invalid(tr("gas 上限 {0} 不合理，已拒绝", BigInt(gas))));
     rec.tx = {
       chainId: String(network.chainId), nonce, gasPrice: hexQ(gasPrice), gas: hexQ(gas),
       to: to ?? "", value, data,
@@ -246,15 +247,15 @@ export function installDapp(w) {
         if (tx.data.length === 10 + 64 * words) {
           v.args = known.args.map(([label, type], i) => {
             const word = tx.data.slice(10 + 64 * i, 10 + 64 * (i + 1));
-            return [label, type === "address" ? "0x" + word.slice(24) : BigInt("0x" + word).toString() + "（最小单位）"];
+            return [label, type === "address" ? "0x" + word.slice(24) : BigInt("0x" + word).toString() + tr("（最小单位）")];
           });
           const last = BigInt("0x" + tx.data.slice(10 + 64 * (words - 1)));
-          if (known.approve && last >= (1n << 255n)) v.warning = "无限额度授权：该合约可以转走你在此代币上的全部余额";
+          if (known.approve && last >= (1n << 255n)) v.warning = tr("无限额度授权：该合约可以转走你在此代币上的全部余额");
         } else {
-          v.warning = "调用数据长度与该方法不符，钱包无法解析";
+          v.warning = tr("调用数据长度与该方法不符，钱包无法解析");
         }
       } else {
-        v.warning = "调用未知合约方法，钱包无法解析其含义";
+        v.warning = tr("调用未知合约方法，钱包无法解析其含义");
       }
     }
     return v;
@@ -264,7 +265,7 @@ export function installDapp(w) {
   const confirmActions = {
     async getPending({ id }) {
       const rec = pending.get(Number(id));
-      if (!rec) throw new Error("请求已结束");
+      if (!rec) throw new Error(tr("请求已结束"));
       const unlocked = await w.isUnlocked();
       if (unlocked && rec.kind === "connect") {
         rec.view.accounts = await w.allAccounts(await w.getNetwork());
@@ -276,7 +277,7 @@ export function installDapp(w) {
 
     async unlockPending({ id, password }) {
       const rec = pending.get(Number(id));
-      if (!rec) throw new Error("请求已结束");
+      if (!rec) throw new Error(tr("请求已结束"));
       await w.unlock(password);
       if (rec.kind === "tx" || rec.kind === "signTx") {
         rec.account = rec.origin === INTERNAL_ORIGIN ? rec.account : await requireAccount(rec.origin, rec.from);
@@ -294,7 +295,7 @@ export function installDapp(w) {
 
     async resolvePending({ id, approve, account }) {
       const rec = pending.get(Number(id));
-      if (!rec) throw new Error("请求已结束");
+      if (!rec) throw new Error(tr("请求已结束"));
       if (rec.approving) return true; // a second click while the first approval runs
       if (!approve) { settle(rec, false, ERR.rejected()); return true; }
       rec.approving = true;
@@ -319,7 +320,7 @@ export function installDapp(w) {
     // qrSubmit({id, part}): one scanned or pasted frame of the signer's answer.
     async qrSubmit({ id, part }) {
       const rec = pending.get(Number(id));
-      if (!rec || !rec.qr) throw new Error("该请求不需要二维码签名");
+      if (!rec || !rec.qr) throw new Error(tr("该请求不需要二维码签名"));
       if (rec.signState === "done") return { done: true };
       rec.qr.decoder ??= await w.core("urDecoderNew", { type: "pq-signature" });
       const r = await w.core("urReceive", { id: rec.qr.decoder, part });
@@ -367,18 +368,18 @@ export function installDapp(w) {
       view: { network: { name: network.name, chainId: network.chainId } } };
     if (account) rec.prepare = () => prepareTx(rec);
     rec.onApprove = async () => {
-      if (!rec.tx) fail(ERR.internal("钱包仍处于锁定状态"));
-      if (!rec.presign) fail(ERR.internal(rec.qr ? "尚未收到二维码签名器的签名" : "钱包仍处于锁定状态"));
+      if (!rec.tx) fail(ERR.internal(tr("钱包仍处于锁定状态")));
+      if (!rec.presign) fail(ERR.internal(rec.qr ? tr("尚未收到二维码签名器的签名") : tr("钱包仍处于锁定状态")));
       // The transaction was signed for rec.tx.chainId: only broadcast to that chain.
       const cur = await w.getNetwork();
-      if (cur.chainId !== Number(rec.tx.chainId)) fail(ERR.invalid("确认期间网络已切换，交易未发送"));
+      if (cur.chainId !== Number(rec.tx.chainId)) fail(ERR.invalid(tr("确认期间网络已切换，交易未发送")));
       await w.verifyNetwork(cur);
       const signed = await rec.presign;
       lastPresign = { signMs: rec.signMs, waitedAfterApproveMs: Math.max(0, rec.signStart + rec.signMs - rec.approvedAt),
         approveToSignedMs: Date.now() - rec.approvedAt };
       if (!broadcast) return { raw: signed.raw, hash: signed.hash, size: signed.size };
       const hash = await w.rpc("eth_sendRawTransaction", [signed.raw]);
-      if (hash.toLowerCase() !== signed.hash.toLowerCase()) fail(ERR.internal("节点返回的交易哈希与本地不一致"));
+      if (hash.toLowerCase() !== signed.hash.toLowerCase()) fail(ERR.internal(tr("节点返回的交易哈希与本地不一致")));
       return broadcast && origin === INTERNAL_ORIGIN ? { hash, signMs: rec.signMs, size: signed.size, from: rec.account.address } : hash;
     };
     return confirm(rec);
@@ -387,8 +388,9 @@ export function installDapp(w) {
   // --------------------------------------------------------------- methods --
 
   async function handle(origin, method, params = [], port = null) {
+    await i18nReady;
     if (!Array.isArray(params)) params = [params];
-    if (ECDSA.has(method)) fail(ERR.unsupported(`${method} 需要 ECDSA，PQ-Chain 没有 ECDSA 账户；请改用 pq_signMessage`));
+    if (ECDSA.has(method)) fail(ERR.unsupported(tr("{0} 需要 ECDSA，PQ-Chain 没有 ECDSA 账户；请改用 pq_signMessage", method)));
 
     switch (method) {
       case "eth_chainId": {
@@ -407,7 +409,7 @@ export function installDapp(w) {
       case "eth_requestAccounts": {
         const have = await accountsFor(origin);
         if (have.length) return have;
-        if (!(await w.store.get("vault")).vault) fail(ERR.unauthorized("尚未创建钱包"));
+        if (!(await w.store.get("vault")).vault) fail(ERR.unauthorized(tr("尚未创建钱包")));
         return confirm({
           id: nextId++, kind: "connect", origin, port, view: {},
           onApprove: async ({ account }) => {
@@ -435,13 +437,13 @@ export function installDapp(w) {
       case "eth_sendTransaction":
       case "pq_signTransaction": {
         const t = params[0];
-        if (!t || typeof t !== "object") fail(ERR.invalid("缺少交易参数"));
-        if (t.to != null && t.to !== "" && !isAddr(t.to)) fail(ERR.invalid("to 地址格式不正确"));
-        if (!HEX_DATA.test(t.data ?? t.input ?? "0x")) fail(ERR.invalid("data 必须是以 0x 开头的十六进制字节串"));
+        if (!t || typeof t !== "object") fail(ERR.invalid(tr("缺少交易参数")));
+        if (t.to != null && t.to !== "" && !isAddr(t.to)) fail(ERR.invalid(tr("to 地址格式不正确")));
+        if (!HEX_DATA.test(t.data ?? t.input ?? "0x")) fail(ERR.invalid(tr("data 必须是以 0x 开头的十六进制字节串")));
         const network = await w.getNetwork();
         if (!network.chainId) fail(ERR.disconnected());
         if (t.chainId != null && Number(BigInt(t.chainId)) !== network.chainId) {
-          fail(ERR.invalid(`交易的 chainId ${Number(BigInt(t.chainId))} 与钱包当前网络 ${network.chainId} 不符`));
+          fail(ERR.invalid(tr("交易的 chainId {0} 与钱包当前网络 {1} 不符", Number(BigInt(t.chainId)), network.chainId)));
         }
         const unlocked = await w.isUnlocked();
         let account = null;
@@ -457,10 +459,10 @@ export function installDapp(w) {
         let message, kind = "text", from;
         if (typeof params[0] === "string") { message = params[0]; from = params[1]; }
         else if (params[0] && typeof params[0] === "object") { ({ message, kind = "text", address: from } = params[0]); }
-        if (typeof message !== "string") fail(ERR.invalid("message 必须是字符串"));
-        if (kind === "hash" && !/^0x[0-9a-fA-F]{64}$/.test(message)) fail(ERR.invalid("hash 必须是 32 字节十六进制"));
-        if (kind !== "text" && kind !== "hash") fail(ERR.invalid("kind 只能是 text 或 hash"));
-        if (message.length > 64 * 1024) fail(ERR.invalid("消息过长"));
+        if (typeof message !== "string") fail(ERR.invalid(tr("message 必须是字符串")));
+        if (kind === "hash" && !/^0x[0-9a-fA-F]{64}$/.test(message)) fail(ERR.invalid(tr("hash 必须是 32 字节十六进制")));
+        if (kind !== "text" && kind !== "hash") fail(ERR.invalid(tr("kind 只能是 text 或 hash")));
+        if (message.length > 64 * 1024) fail(ERR.invalid(tr("消息过长")));
         let signerAcc = null;
         if (!(await w.isUnlocked())) { if (!(await getPerms())[origin]) fail(ERR.unauthorized()); }
         else signerAcc = await requireAccount(origin, from);
@@ -472,7 +474,7 @@ export function installDapp(w) {
           onApprove: async () => {
             const acc = await requireAccount(origin, rec.view.from ?? from);
             if (acc.type === "qr") {
-              if (!rec.qrResult) fail(ERR.internal("尚未收到二维码签名器的签名"));
+              if (!rec.qrResult) fail(ERR.internal(tr("尚未收到二维码签名器的签名")));
               return rec.qrResult;
             }
             if (acc.type === "native") {
@@ -508,7 +510,7 @@ export function installDapp(w) {
         const cur = await w.getNetwork();
         if (cur.chainId === want) return null;
         const target = (await w.getNetworks()).find((n) => n.chainId === want);
-        if (!target) fail(ERR.unknownChain(`钱包中没有 chainId ${want} 的网络`));
+        if (!target) fail(ERR.unknownChain(tr("钱包中没有 chainId {0} 的网络", want)));
         return confirm({
           id: nextId++, kind: "switch", origin, port, view: { from: cur.name, to: target.name, chainId: want },
           onApprove: async () => { await w.switchNetwork(target.id); notifyAll(); return null; },
@@ -519,7 +521,7 @@ export function installDapp(w) {
         const p = params[0] ?? {};
         const want = Number(BigInt(p.chainId ?? NaN));
         const rpcUrl = p.rpcUrls?.[0];
-        if (!Number.isSafeInteger(want) || !rpcUrl) fail(ERR.invalid("需要 chainId 和 rpcUrls"));
+        if (!Number.isSafeInteger(want) || !rpcUrl) fail(ERR.invalid(tr("需要 chainId 和 rpcUrls")));
         const existing = (await w.getNetworks()).find((n) => n.chainId === want);
         if (existing) return handle(origin, "wallet_switchEthereumChain", [{ chainId: hexQ(want) }]);
         return confirm({
@@ -537,12 +539,12 @@ export function installDapp(w) {
         if (READ.has(method)) {
           // Only connected sites may use the wallet's node: otherwise any page
           // could reach a local node through the extension's host permission.
-          if (!(await getPerms())[origin]) fail(ERR.unauthorized("请先连接钱包"));
+          if (!(await getPerms())[origin]) fail(ERR.unauthorized(tr("请先连接钱包")));
           const n = await w.getNetwork();
           if (!n.chainId) fail(ERR.disconnected());
           return normalizeResult(method, await w.rpc(method, params));
         }
-        fail(ERR.unsupported(`不支持的方法 ${method}`));
+        fail(ERR.unsupported(tr("不支持的方法 {0}", method)));
     }
   }
 
@@ -560,7 +562,7 @@ export function installDapp(w) {
       ports.delete(port);
       lastSent.delete(port);
       // The page went away: drop its requests that the user has not approved.
-      for (const rec of [...pending.values()]) if (rec.port === port && !rec.approving) settle(rec, false, ERR.rejected("网页已关闭"));
+      for (const rec of [...pending.values()]) if (rec.port === port && !rec.approving) settle(rec, false, ERR.rejected(tr("网页已关闭")));
       for (const rec of queuedByPort.get(port) ?? []) rec.cancelled = true;
       queuedByPort.delete(port);
     });
@@ -579,7 +581,7 @@ export function installDapp(w) {
 
   // Popup sends use the same confirmation window (fee and nonce shown, pre-signed).
   async function internalSend({ account, to, value, data = "0x" }) {
-    if (!HEX_DATA.test(data)) fail(ERR.invalid("data 格式不正确"));
+    if (!HEX_DATA.test(data)) fail(ERR.invalid(tr("data 格式不正确")));
     const network = await w.getNetwork();
     return txRequest({ origin: INTERNAL_ORIGIN, txIn: { to, value, data, from: account.address }, account, network });
   }

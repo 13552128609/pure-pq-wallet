@@ -119,6 +119,9 @@ async function launchFirefox({ headless = process.env.HEADFUL !== "1", port = Nu
         // Fixed internal UUID so the test knows the moz-extension:// origin.
         "extensions.webextensions.uuids": JSON.stringify({ [GECKO_ID]: uuid }),
         "ui.prefersReducedMotion": 1,
+        // The UI follows the browser language; the checks read Chinese text.
+        "intl.accept_languages": process.env.FIREFOX_LANG ?? "zh-CN",
+        "intl.locale.requested": process.env.FIREFOX_LANG ?? "zh-CN",
       },
     },
   } } }).catch((e) => { throw new Error(e.message + "\n" + log.slice(-2000)); });

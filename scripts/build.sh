@@ -40,7 +40,7 @@ cp signer/index.html signer/signer.js signer/signer.css "$STAGE/"
 cp extension/worker.js extension/popup.css extension/confirm.css "$STAGE/"
 cp extension/wasm/wallet.wasm extension/wasm/wasm_exec.js "$STAGE/wasm/"
 cp extension/vendor/* "$STAGE/vendor/"
-cp extension/lib/qr.js "$STAGE/lib/"
+cp extension/lib/qr.js extension/lib/i18n.js extension/lib/i18n_en.js extension/lib/theme.js "$STAGE/lib/"
 sed -i 's#\.\./extension/#./#g' "$STAGE/index.html" "$STAGE/signer.js"
 cat > "$STAGE/README.txt" <<'TXT'
 PQ 离线签名器

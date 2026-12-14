@@ -2,6 +2,7 @@
 // as the extension, on a device that is never online. Its vault is stored in
 // this page's localStorage, encrypted exactly like the extension's.
 import { animateQR, startScanner } from "../extension/lib/qr.js";
+import { t, ready as i18nReady, translateDOM, getLangPref, setLangPref } from "../extension/lib/i18n.js";
 
 const $ = (id) => document.getElementById(id);
 const VAULT_KEY = "pqsigner.vault";
@@ -18,14 +19,14 @@ async function core(method, params = {}) {
 const status = (t) => { $("status").textContent = t; };
 async function busy(btn, label, fn) {
   btn.disabled = true; status(label);
-  try { await fn(); } catch (e) { status("错误：" + e.message); } finally { btn.disabled = false; }
+  try { await fn(); } catch (e) { status(t("错误：{0}", e.message)); } finally { btn.disabled = false; }
 }
 const vault = () => { try { return localStorage.getItem(VAULT_KEY); } catch { return null; } };
 function show(v) { for (const x of ["setup", "locked", "main"]) $("v-" + x).hidden = x !== v; }
 
 function netState() {
   $("online-warning").hidden = !navigator.onLine;
-  $("net-state").textContent = navigator.onLine ? "联网" : "离线";
+  $("net-state").textContent = navigator.onLine ? t("联网") : t("离线");
 }
 addEventListener("online", netState);
 addEventListener("offline", netState);
@@ -45,8 +46,8 @@ for (const b of document.querySelectorAll("[data-tab]")) {
 }
 
 $("btn-gen").onclick = () => busy($("btn-gen"), "", async () => { $("mnemonic").value = await core("generateMnemonic", { words: 24 }); });
-$("btn-create").onclick = () => busy($("btn-create"), "加密中…", async () => {
-  if ($("password").value.length < 8) throw new Error("密码至少 8 个字符");
+$("btn-create").onclick = () => busy($("btn-create"), t("加密中…"), async () => {
+  if ($("password").value.length < 8) throw new Error(t("密码至少 8 个字符"));
   const v = await core("createVault", { mnemonic: $("mnemonic").value, passphrase: $("passphrase").value, password: $("password").value });
   localStorage.setItem(VAULT_KEY, v);
   await core("unlock", { vault: v, password: $("password").value });
@@ -54,7 +55,7 @@ $("btn-create").onclick = () => busy($("btn-create"), "加密中…", async () =
   status("");
   await render();
 });
-$("btn-unlock").onclick = () => busy($("btn-unlock"), "解锁中…", async () => {
+$("btn-unlock").onclick = () => busy($("btn-unlock"), t("解锁中…"), async () => {
   await core("unlock", { vault: vault(), password: $("unlock-password").value });
   $("unlock-password").value = "";
   status("");
@@ -65,13 +66,13 @@ $("btn-reset").onclick = () => busy($("btn-reset"), "", async () => { await core
 
 // ---- export accounts (pairing)
 let exAnim = null;
-$("btn-export").onclick = () => busy($("btn-export"), "派生账户中…", async () => {
+$("btn-export").onclick = () => busy($("btn-export"), t("派生账户中…"), async () => {
   const r = await core("airgapExport", { chainId: Number($("ex-chain").value), from: 0, count: Number($("ex-count").value), device: "PQ 离线签名器" });
   exAnim?.stop();
   $("ex-canvas").hidden = false; $("ex-text").hidden = false;
   exAnim = animateQR($("ex-canvas"), r.parts, { fps: 4 });
   $("ex-text").value = r.parts.join("\n");
-  status(`在钱包的“连接二维码签名器”页面扫描此二维码（${r.parts.length} 帧）`);
+  status(t("在钱包的“连接二维码签名器”页面扫描此二维码（{0} 帧）", r.parts.length));
 });
 
 // ---- sign a request
@@ -94,15 +95,15 @@ function dl(rows) {
 function showRequest(v) {
   const box = $("req-view");
   box.replaceChildren();
-  const rows = [["请求来自", v.origin], ["签名账户", v.address], ["路径", v.path]];
+  const rows = [[t("请求来自"), v.origin], [t("签名账户"), v.address], [t("路径"), v.path]];
   if (v.kind === "tx") {
-    const t = v.tx;
-    rows.push(["网络 chainId", t.chainId], [t.to ? "接收方" : "操作", t.to || "部署新合约"], ["金额", coin(t.value)],
-      ["最高手续费", coin(t.maxFee)], ["Nonce", String(t.nonce)], ["数据", t.dataBytes ? `${t.dataBytes} 字节，方法 ${t.selector}` : "无"]);
+    const tx = v.tx;
+    rows.push([t("网络 chainId"), tx.chainId], [tx.to ? t("接收方") : t("操作"), tx.to || t("部署新合约")], [t("金额"), coin(tx.value)],
+      [t("最高手续费"), coin(tx.maxFee)], ["Nonce", String(tx.nonce)], [t("数据"), tx.dataBytes ? t("{0} 字节，方法 {1}", tx.dataBytes, tx.selector) : t("无")]);
   }
   box.append(dl(rows));
   if (v.kind === "msg") {
-    if (v.msgKind === "hash") box.append(Object.assign(document.createElement("div"), { className: "warn", textContent: "盲签：要求签名一个 32 字节哈希，无法显示其含义。" }));
+    if (v.msgKind === "hash") box.append(Object.assign(document.createElement("div"), { className: "warn", textContent: t("盲签：要求签名一个 32 字节哈希，无法显示其含义。") }));
     box.append(Object.assign(document.createElement("div"), { className: "msg", textContent: v.message }));
   }
   $("btn-sign").hidden = false; $("btn-reject").hidden = false;
@@ -111,10 +112,10 @@ function showRequest(v) {
 async function feed(lines) {
   for (const line of lines.map((l) => l.trim()).filter(Boolean)) {
     if (request) return;
-    if (!/^ur:pq-sign-request\//i.test(line)) throw new Error("这不是签名请求（应以 UR:PQ-SIGN-REQUEST 开头）");
+    if (!/^ur:pq-sign-request\//i.test(line)) throw new Error(t("这不是签名请求（应以 UR:PQ-SIGN-REQUEST 开头）"));
     decoder ??= await core("urDecoderNew", { type: "pq-sign-request" });
     const r = await core("urReceive", { id: decoder, part: line });
-    status(r.done ? "" : `已收到 ${r.solved}/${r.total} 段`);
+    status(r.done ? "" : t("已收到 {0}/{1} 段", r.solved, r.total));
     if (r.done) {
       decoder = null;
       stopScan?.(); stopScan = null; $("video").hidden = true;
@@ -135,18 +136,25 @@ $("btn-scan").onclick = async () => {
   resetRequest(); sigAnim?.stop(); $("sig-out").hidden = true;
   try {
     $("video").hidden = false;
-    stopScan = await startScanner($("video"), (t) => feed([t]).catch((e) => status("错误：" + e.message)));
-  } catch (e) { $("video").hidden = true; status("无法打开摄像头：" + e.message); }
+    stopScan = await startScanner($("video"), (t) => feed([t]).catch((e) => status(t("错误：{0}", e.message))));
+  } catch (e) { $("video").hidden = true; status(t("无法打开摄像头：{0}", e.message)); }
 };
-$("btn-reject").onclick = () => { resetRequest(); status("已拒绝"); };
-$("btn-sign").onclick = () => busy($("btn-sign"), "签名中（SLH-DSA 约 2–5 秒）…", async () => {
+$("btn-reject").onclick = () => { resetRequest(); status(t("已拒绝")); };
+$("btn-sign").onclick = () => busy($("btn-sign"), t("签名中（SLH-DSA 约 2–5 秒）…"), async () => {
   const r = await core("airgapSign", { payload: request.payload });
   resetRequest();
   $("sig-out").hidden = false;
   sigAnim?.stop();
-  sigAnim = animateQR($("sig-canvas"), r.parts, { fps: 5, onFrame: (i) => { $("sig-frame").textContent = `第 ${i + 1}/${r.parts.length} 帧`; } });
+  sigAnim = animateQR($("sig-canvas"), r.parts, { fps: 5, onFrame: (i) => { $("sig-frame").textContent = t("第 {0}/{1} 帧", i + 1, r.parts.length); } });
   $("sig-text").value = r.parts.join("\n");
   status("");
 });
 
-render().catch((e) => status("错误：" + e.message));
+getLangPref().then((p) => { $("lang-select").value = p; });
+$("lang-select").onchange = async () => { await setLangPref($("lang-select").value); location.reload(); };
+// Theme: 跟随系统 / 浅色 / 深色 (lib/theme.js applies it to every open page).
+$("theme-select").value = window.pqTheme?.get() ?? "auto";
+$("theme-select").onchange = () => window.pqTheme?.set($("theme-select").value);
+await i18nReady;
+translateDOM();
+render().catch((e) => status(t("错误：{0}", e.message)));

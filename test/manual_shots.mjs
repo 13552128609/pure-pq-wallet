@@ -13,6 +13,8 @@ import { serveDapp } from "./serve.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = process.env.MANUAL_DIR ?? join(ROOT, "docs/img/manual");
+// English UI when the browser language is English (CHROME_LANG=en-US).
+const EN = /^en/i.test(process.env.CHROME_LANG ?? "");
 const RPC = process.env.PQ_RPC ?? "http://127.0.0.1:18660";
 const PORT = 18664;
 const PASSWORD = "manual-demo-password";
@@ -102,10 +104,10 @@ try {
 
   // 06-07: add the network
   await e("(document.querySelector('[data-tab=network]').click(), 1)");
-  await e(`(document.getElementById('net-name').value = "PQ-Chain 测试网", document.getElementById('net-rpc').value = ${JSON.stringify(RPC)}, 1)`);
+  await e(`(document.getElementById('net-name').value = ${JSON.stringify(EN ? "PQ-Chain testnet" : "PQ-Chain 测试网")}, document.getElementById('net-rpc').value = ${JSON.stringify(RPC)}, 1)`);
   await shot(p.sessionId, "06-add-network");
   await e("(document.getElementById('btn-net-add').click(), 1)");
-  await waitFor(p, "/已连接/.test(document.getElementById('status').textContent)", 60000);
+  await waitFor(p, "/已连接|Connected/.test(document.getElementById('status').textContent)", 60000);
   await shot(p.sessionId, "07-network-added");
 
   // 08: accounts
@@ -132,12 +134,12 @@ try {
   const cw = await nextWindow("/confirm.html", seen);
   await sleep(1200);
   await shot(cw.sessionId, "11-confirm-signing", 420, 640);
-  await waitFor({ evaluate: cw.evaluate }, "/签名已就绪/.test(document.getElementById('sign').textContent)", 30000);
+  await waitFor({ evaluate: cw.evaluate }, "/签名已就绪|Signature ready/.test(document.getElementById('sign').textContent)", 30000);
   await shot(cw.sessionId, "12-confirm-ready", 420, 640);
   await cw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
-  await waitFor(p, "/已发送/.test(document.getElementById('status').textContent)", 30000);
+  await waitFor(p, "/已发送|Transaction sent/.test(document.getElementById('status').textContent)", 30000);
   await shot(p.sessionId, "13-sent");
-  await waitFor({ evaluate: cw.evaluate }, "/已打包进区块/.test(document.getElementById('sent-state').textContent)", 30000);
+  await waitFor({ evaluate: cw.evaluate }, "/已打包进区块|Included in block/.test(document.getElementById('sent-state').textContent)", 30000);
   await shot(cw.sessionId, "29-confirm-sent", 420, 640);
   await cw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
 
@@ -163,7 +165,7 @@ try {
   await waitFor(d, "document.getElementById('who').textContent.length > 0");
   await d.evaluate("(document.getElementById('tsend').click(), 1)");
   const tw = await nextWindow("/confirm.html", seen);
-  await waitFor({ evaluate: tw.evaluate }, "/签名已就绪/.test(document.getElementById('sign').textContent)", 30000);
+  await waitFor({ evaluate: tw.evaluate }, "/签名已就绪|Signature ready/.test(document.getElementById('sign').textContent)", 30000);
   await shot(tw.sessionId, "18-dapp-token-transfer", 420, 720);
   await tw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});
   await waitFor(d, "/token transfer/.test(document.getElementById('log').textContent)", 60000);
@@ -207,7 +209,7 @@ try {
   await shot(sp.sessionId, "25-signer-signature", 420, 900);
   const sig = await sp.evaluate("document.getElementById('sig-text').value");
   await qw.evaluate(`(document.getElementById("qr-answer").value = ${JSON.stringify(sig)}, document.getElementById("btn-paste").click(), 1)`);
-  await waitFor({ evaluate: qw.evaluate }, "/完整签名/.test(document.getElementById('qr-progress').textContent)", 30000);
+  await waitFor({ evaluate: qw.evaluate }, "/完整签名|Complete signature/.test(document.getElementById('qr-progress').textContent)", 30000);
   await qw.evaluate("(document.getElementById('sign').scrollIntoView(), 1)");
   await shot(qw.sessionId, "26-qr-signature-received", 420, 760);
   await qw.evaluate("(document.getElementById('btn-approve').click(), 1)").catch(() => {});

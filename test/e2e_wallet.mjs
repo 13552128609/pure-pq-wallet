@@ -243,6 +243,41 @@ try {
   await new Promise((r) => setTimeout(r, 1500));
   check("popup lists accounts", await popup.evaluate(`[...document.querySelectorAll("#accounts .row")].some(r => r.title.includes(${JSON.stringify(hd[0].address)}))`));
 
+  // ---- language: the browser here is Chinese ("auto"); switch to English and back
+  check("UI follows the browser language (Chinese)", await popup.evaluate(`document.documentElement.lang === "zh-CN" && /发送/.test(document.querySelector('[data-tab=send]').textContent)`));
+  await call("lock");
+  await page.evaluate(`chrome.storage.local.set({ lang: "en" })`);
+  const en = await browser.openPage(base + "popup.html");
+  await new Promise((r) => setTimeout(r, 800));
+  // Every static and generated string of the popup, hidden tabs included;
+  // user-chosen network names may stay Chinese.
+  const netNames = (await call("getState")).networks.map((n) => n.name).filter((n) => n !== "本地 devnet");
+  const leftover = await en.evaluate(`(() => {
+    let s = document.body.textContent;
+    for (const n of ${JSON.stringify(netNames)}) s = s.split(n).join("");
+    for (const el of document.querySelectorAll("[placeholder],[title],[aria-label],[alt]"))
+      for (const a of ["placeholder", "title", "aria-label", "alt"]) s += " " + (el.getAttribute(a) ?? "");
+    return (s.replace("中文", "").replace("语言 / Language", "").match(/[\\u4e00-\\u9fff][^\\n]{0,30}/g) ?? []).slice(0, 5);
+  })()`);
+  check("English UI: no Chinese text left in the popup", leftover.length === 0 && await en.evaluate(`document.documentElement.lang === "en" && document.querySelector('[data-tab=send]').textContent.includes("Send")`), JSON.stringify(leftover));
+  const enErr = await call("addNetwork", { name: "x", rpcUrl: "" }).then(() => "", (e) => e.message);
+  check("English UI: background errors in English", /^Enter the node's RPC address/.test(enErr), enErr);
+  await page.evaluate(`chrome.storage.local.set({ lang: "zh" })`);
+  const zhErr = await call("addNetwork", { name: "x", rpcUrl: "" }).then(() => "", (e) => e.message);
+  check("switching back to Chinese", /^请填写节点 RPC 地址/.test(zhErr), zhErr);
+  // ---- theme: 跟随系统 / 浅色 / 深色, applied to every open extension page
+  const bg = (pg) => pg.evaluate(`getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()`);
+  await en.evaluate(`(document.getElementById("theme-select").value = "dark", document.getElementById("theme-select").dispatchEvent(new Event("change")), 1)`);
+  await new Promise((r) => setTimeout(r, 300));
+  const darkHere = await bg(en), darkOther = await bg(popup);
+  await en.evaluate(`(document.getElementById("theme-select").value = "light", document.getElementById("theme-select").dispatchEvent(new Event("change")), 1)`);
+  await new Promise((r) => setTimeout(r, 300));
+  const light = await bg(popup);
+  check("theme: dark and light can be chosen, other open pages follow", darkHere === "#1b1e29" && darkOther === "#1b1e29" && light === "#f2f4f7", `${darkHere} ${darkOther} ${light}`);
+  await en.evaluate(`(window.pqTheme.set("auto"), 1)`);
+  await browser.closePage(en);
+  await call("unlock", { password: PASSWORD });
+
   // ---- delete wallet
   check("reset with wrong password refused", await refused("resetWallet", { password: "wrong" }));
   await call("resetWallet", { password: PASSWORD });

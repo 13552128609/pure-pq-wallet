@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="pq-worker" content="../extension/worker.js">
 <title>PQ 离线签名器</title>
+<script src="../extension/lib/theme.js"></script>
 <link rel="stylesheet" href="../extension/popup.css">
 <link rel="stylesheet" href="../extension/confirm.css">
 <link rel="stylesheet" href="signer.css">
@@ -64,6 +65,20 @@
   </div>
 
   <div id="t-settings" hidden>
+    <label>语言 / Language
+      <select id="lang-select">
+        <option value="auto">跟随浏览器</option>
+        <option value="zh" data-no-i18n>中文</option>
+        <option value="en" data-no-i18n>English</option>
+      </select>
+    </label>
+    <label>外观
+      <select id="theme-select">
+        <option value="auto">跟随系统</option>
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+      </select>
+    </label>
     <button id="btn-lock" class="secondary">锁定</button>
     <details><summary>从本设备删除</summary>
       <p class="muted">删除前请确认助记词已备份。</p>

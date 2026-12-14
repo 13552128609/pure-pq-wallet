@@ -22,7 +22,7 @@
       if (!port) connect();
       port.postMessage({ id, method, params });
     } catch (err) {
-      window.postMessage({ target: FROM_CONTENT, id, error: { code: 4900, message: "钱包扩展不可用：" + err.message } },
+      window.postMessage({ target: FROM_CONTENT, id, error: { code: 4900, message: "PQ Wallet extension unavailable: " + err.message } },
         window.location.origin);
     }
   });

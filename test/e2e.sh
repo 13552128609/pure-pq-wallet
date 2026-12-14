@@ -94,6 +94,9 @@ fi
 if [ "${MANUAL:-0}" = 1 ]; then
   say "== screenshots for docs/使用手册.md -> docs/img/manual =="
   CHROME_LANG=zh-CN PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC PQ_KEYSTORE_PASSWORD=$(cat "$D/password.txt") node "$ROOT/test/manual_shots.mjs" || rc=1
+  say "== screenshots for docs/user-manual.md (English UI) -> docs/img/manual-en =="
+  mkdir -p "$ROOT/docs/img/manual-en"
+  MANUAL_DIR=$ROOT/docs/img/manual-en CHROME_LANG=en-US PQ_EXT_DIR=$WORK/ext-chrome PQ_RPC=$RPC PQ_KEYSTORE_PASSWORD=$(cat "$D/password.txt") node "$ROOT/test/manual_shots.mjs" || rc=1
 fi
 # MANUAL_DARK=dir: the same screenshots in dark mode, for review only (not in docs).
 if [ -n "${MANUAL_DARK:-}" ]; then

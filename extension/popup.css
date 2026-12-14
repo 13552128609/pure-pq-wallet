@@ -24,8 +24,10 @@
   --radius: 10px;
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
+/* Dark: follows the system unless the user picked a theme (Settings →
+   外观 / Appearance), which lib/theme.js puts on <html data-theme>. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --brand: #7d8ef8;
     --brand-strong: #6c7ff5;
@@ -44,6 +46,25 @@
     --ok-soft: rgba(63, 212, 154, .14);
     --shadow: 0 2px 8px rgba(0, 0, 0, .25);
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #7d8ef8;
+  --brand-strong: #6c7ff5;
+  --brand-soft: rgba(125, 142, 248, .18);
+  --hero-1: #4c5bc4;
+  --hero-2: #3a47a6;
+  --bg: #1b1e29;
+  --card: #262a38;
+  --fg: #eef1f7;
+  --muted: #a3abbb;
+  --line: #363b4d;
+  --field: #1f2230;
+  --danger: #ff6b6f;
+  --danger-soft: rgba(255, 107, 111, .14);
+  --ok: #3fd49a;
+  --ok-soft: rgba(63, 212, 154, .14);
+  --shadow: 0 2px 8px rgba(0, 0, 0, .25);
 }
 
 *, *::before, *::after { box-sizing: border-box; }

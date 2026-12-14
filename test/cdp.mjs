@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export async function launchChrome({ executable = process.env.CHROME ?? "google-chrome", headless = true, lang = process.env.CHROME_LANG ?? null } = {}) {
+export async function launchChrome({ executable = process.env.CHROME ?? "google-chrome", headless = true, lang = process.env.CHROME_LANG ?? "zh-CN" } = {}) {
   const profile = mkdtempSync(join(tmpdir(), "pqwallet-chrome-"));
   const args = [
     "--remote-debugging-pipe",
@@ -19,7 +19,9 @@ export async function launchChrome({ executable = process.env.CHROME ?? "google-
     ...(lang ? [`--lang=${lang}`] : []),
     "about:blank",
   ];
-  const proc = spawn(executable, args, { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
+  // Headless Chrome ignores --lang for navigator.language on Linux; LANGUAGE sets it.
+  const env = lang ? { ...process.env, LANGUAGE: lang.replace("-", "_") } : process.env;
+  const proc = spawn(executable, args, { env, stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
   let stderr = "";
   proc.stderr.on("data", (d) => { stderr += d; });
   const out = proc.stdio[3];

@@ -44,7 +44,7 @@
     isMetaMask: false,
     request({ method, params } = {}) {
       if (typeof method !== "string" || !method) {
-        return Promise.reject(Object.assign(new Error("method 必须是非空字符串"), { code: -32602 }));
+        return Promise.reject(Object.assign(new Error("method must be a non-empty string"), { code: -32602 }));
       }
       const id = nextId++;
       return new Promise((resolve, reject) => {

@@ -1,5 +1,6 @@
 import { installDapp } from "./lib/dapp.js";
 import { parseRpcUrl } from "./lib/rpcurl.js";
+import { t, ready as i18nReady } from "./lib/i18n.js";
 
 // PQ Wallet service worker: routes requests, talks to the RPC node and keeps
 // non-secret state. Secrets never enter this context: signing happens in the
@@ -137,7 +138,7 @@ async function isUnlocked() {
   return (await core("status")).unlocked;
 }
 async function requireUnlocked() {
-  if (!(await isUnlocked())) throw new Error("钱包已锁定");
+  if (!(await isUnlocked())) throw new Error(t("钱包已锁定"));
 }
 
 function touch() { chrome.alarms.create("autolock", { delayInMinutes: AUTO_LOCK_MINUTES }); }
@@ -174,20 +175,20 @@ async function handshake(url) {
   const info = await rpc("pq_chainInfo", [], url);
   const chainId = Number(BigInt(info.chainId));
   const ethChainId = Number(BigInt(await rpc("eth_chainId", [], url)));
-  if (chainId !== ethChainId) throw new Error("节点返回的 chainId 不一致");
-  if (!info.supportedAlgs?.includes("SLH-DSA-SHAKE-128s")) throw new Error("节点不接受 SLH-DSA-SHAKE-128s");
+  if (chainId !== ethChainId) throw new Error(t("节点返回的 chainId 不一致"));
+  if (!info.supportedAlgs?.includes("SLH-DSA-SHAKE-128s")) throw new Error(t("节点不接受 SLH-DSA-SHAKE-128s"));
   const genesis = await rpc("eth_getBlockByNumber", ["0x0", false], url);
-  if (!genesis?.hash) throw new Error("无法读取创世区块");
+  if (!genesis?.hash) throw new Error(t("无法读取创世区块"));
   return { chainId, genesisHash: genesis.hash, blockPeriod: info.blockPeriod, minGasPrice: info.minGasPrice };
 }
 
 // Re-check that the current network is still the chain we recorded.
 async function verifyNetwork(network) {
-  if (!network.chainId) throw new Error("请先连接网络");
+  if (!network.chainId) throw new Error(t("请先连接网络"));
   const h = await handshake(network.rpcUrl);
-  if (h.chainId !== network.chainId) throw new Error(`节点 chainId 变为 ${h.chainId}，与记录的 ${network.chainId} 不符`);
+  if (h.chainId !== network.chainId) throw new Error(t("节点 chainId 变为 {0}，与记录的 {1} 不符", h.chainId, network.chainId));
   if (network.genesisHash && h.genesisHash !== network.genesisHash) {
-    throw new Error("节点的创世区块与记录不符：可能连到了另一条链，已拒绝");
+    throw new Error(t("节点的创世区块与记录不符：可能连到了另一条链，已拒绝"));
   }
   return h;
 }
@@ -237,7 +238,7 @@ async function ensureHD(network) {
 }
 
 function refOf(acc) {
-  if (acc.type === "qr" || acc.type === "native") throw new Error("该账户的私钥不在本钱包中");
+  if (acc.type === "qr" || acc.type === "native") throw new Error(t("该账户的私钥不在本钱包中"));
   return acc.type === "imported"
     ? { type: "imported", address: acc.address }
     : { type: "hd", alg: acc.alg, index: acc.index };
@@ -248,7 +249,7 @@ async function findAccount(network, address) {
   const { selected } = await store.get("selected");
   const want = (address ?? selected ?? "").toLowerCase();
   const acc = all.find((a) => a.address.toLowerCase() === want);
-  if (!acc) throw new Error("未知账户");
+  if (!acc) throw new Error(t("未知账户"));
   return acc;
 }
 
@@ -271,7 +272,7 @@ function nativeCall(method, params = {}, timeoutMs = 30000) {
       if (p) { nativePending.delete(m.id); p.resolve(m); }
     });
     nativePort.onDisconnect.addListener(() => {
-      const why = chrome.runtime.lastError?.message ?? "本机签名助手已断开";
+      const why = chrome.runtime.lastError?.message ?? t("本机签名助手已断开");
       for (const p of nativePending.values()) p.reject(new Error(why));
       nativePending.clear();
       nativePort = null;
@@ -279,9 +280,9 @@ function nativeCall(method, params = {}, timeoutMs = 30000) {
   }
   const id = nativeNext++;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { nativePending.delete(id); reject(new Error("本机签名助手无响应")); }, timeoutMs);
+    const timer = setTimeout(() => { nativePending.delete(id); reject(new Error(t("本机签名助手无响应"))); }, timeoutMs);
     nativePending.set(id, {
-      resolve: (m) => { clearTimeout(timer); m.error ? reject(new Error("本机签名助手：" + m.error)) : resolve(m.ok); },
+      resolve: (m) => { clearTimeout(timer); m.error ? reject(new Error(t("本机签名助手：{0}", m.error))) : resolve(m.ok); },
       reject: (e) => { clearTimeout(timer); reject(e); },
     });
     try { nativePort.postMessage({ id, method, ...params }); } catch (e) { clearTimeout(timer); nativePending.delete(id); reject(e); }
@@ -292,7 +293,7 @@ function nativeCall(method, params = {}, timeoutMs = 30000) {
 
 async function vaultOrThrow() {
   const { vault } = await store.get("vault");
-  if (!vault) throw new Error("尚未创建钱包");
+  if (!vault) throw new Error(t("尚未创建钱包"));
   return vault;
 }
 
@@ -315,10 +316,10 @@ const actions = {
   // createVault({mnemonic, passphrase, password, restore}) — restore=true runs account discovery.
   async createVault({ mnemonic, passphrase = "", password, kdf, restore = false }) {
     const { vault: existing } = await store.get("vault");
-    if (existing) throw new Error("已存在钱包，请先删除");
+    if (existing) throw new Error(t("已存在钱包，请先删除"));
     const check = await core("validateMnemonic", { mnemonic });
-    if (!check.valid) throw new Error("助记词无效：" + check.reason);
-    if (!password || password.length < 8) throw new Error("密码至少 8 个字符");
+    if (!check.valid) throw new Error(t("助记词无效：{0}", check.reason));
+    if (!password || password.length < 8) throw new Error(t("密码至少 8 个字符"));
     const vault = await core("createVault", { mnemonic, passphrase, password, kdf });
     await store.set({ vault, restored: !!restore, accounts: {}, imported: [], selected: null });
     return actions.unlock({ password });
@@ -365,11 +366,11 @@ const actions = {
     const url = parseRpcUrl(rpcUrl);
     const h = await handshake(url.href);
     if (expectChainId != null && h.chainId !== expectChainId) {
-      throw new Error(`节点实际 chainId 为 ${h.chainId}，与请求的 ${expectChainId} 不符，未添加`);
+      throw new Error(t("节点实际 chainId 为 {0}，与请求的 {1} 不符，未添加", h.chainId, expectChainId));
     }
     const networks = await getNetworks();
     if (fromSite && networks.some((n) => n.chainId === h.chainId)) {
-      throw new Error(`钱包中已有 chainId ${h.chainId} 的网络，网站不能再添加一个`);
+      throw new Error(t("钱包中已有 chainId {0} 的网络，网站不能再添加一个", h.chainId));
     }
     const existing = networks.find((n) => n.chainId === h.chainId && n.genesisHash === h.genesisHash && n.rpcUrl === url.href);
     if (existing) return actions.switchNetwork({ id: existing.id });
@@ -386,7 +387,7 @@ const actions = {
   async switchNetwork({ id }) {
     const networks = await getNetworks();
     const net = networks.find((n) => n.id === id);
-    if (!net) throw new Error("未知网络");
+    if (!net) throw new Error(t("未知网络"));
     if (net.chainId) await verifyNetwork(net);
     await store.set({ networkId: id });
     if (net.chainId && await isUnlocked()) await ensureHD(net);
@@ -395,7 +396,7 @@ const actions = {
 
   async removeNetwork({ id }) {
     let networks = await getNetworks();
-    if (networks.length <= 1) throw new Error("至少保留一个网络");
+    if (networks.length <= 1) throw new Error(t("至少保留一个网络"));
     networks = networks.filter((n) => n.id !== id);
     const { networkId } = await store.get("networkId");
     await store.set({ networks, networkId: networkId === id ? networks[0].id : networkId });
@@ -407,7 +408,7 @@ const actions = {
   async addAccount() {
     await requireUnlocked();
     const network = await getNetwork();
-    if (!network.chainId) throw new Error("请先连接网络");
+    if (!network.chainId) throw new Error(t("请先连接网络"));
     const list = await getHD(network.chainId);
     const next = list.length ? Math.max(...list.map((a) => a.index)) + 1 : 0;
     const [acc] = await derive(network.chainId, next, 1);
@@ -421,7 +422,7 @@ const actions = {
   async rediscover() {
     await requireUnlocked();
     const network = await getNetwork();
-    if (!network.chainId) throw new Error("请先连接网络");
+    if (!network.chainId) throw new Error(t("请先连接网络"));
     const found = await discover(network);
     const list = await getHD(network.chainId);
     for (const a of found) if (!list.some((b) => b.index === a.index)) list.push(a);
@@ -478,7 +479,7 @@ const actions = {
     await requireUnlocked();
     const network = await getNetwork();
     await verifyNetwork(network);
-    if (!/^0x[0-9a-fA-F]{40}$/.test(to ?? "")) throw new Error("收款地址格式不正确");
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to ?? "")) throw new Error(t("收款地址格式不正确"));
     const acc = await findAccount(network, from);
     touch();
     return dapp.internalSend({ account: acc, to, value: "0x" + BigInt(value).toString(16), data });
@@ -525,7 +526,7 @@ const actions = {
   async pairNative({ count = 3 }) {
     await requireUnlocked();
     const network = await getNetwork();
-    if (!network.chainId) throw new Error("请先连接网络");
+    if (!network.chainId) throw new Error(t("请先连接网络"));
     const r = await nativeCall("accounts", { chainId: network.chainId, from: 0, count }, 60000);
     const parsed = await core("airgapParseAccounts", { payload: r.payload });
     const { qrAccounts } = await store.get("qrAccounts");
@@ -578,7 +579,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   const fn = actions[msg.type];
   if (!fn) { sendResponse({ error: "unknown action " + msg.type }); return false; }
-  fn(msg.params ?? {}).then(
+  i18nReady.then(() => fn(msg.params ?? {})).then(
     (ok) => { sendResponse({ ok }); if (STATE_CHANGING.has(msg.type)) dapp.notifyAll(); },
     (err) => sendResponse({ error: String(err?.message ?? err) }),
   );
