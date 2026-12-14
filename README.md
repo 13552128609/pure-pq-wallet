@@ -3,6 +3,7 @@
 PQ-Chain 的抗量子浏览器扩展钱包（只支持 SLH-DSA 账户）。本仓库存放钱包的全部代码和文档。
 
 - **使用手册（带截图）：[docs/使用手册.md](docs/使用手册.md)**
+- **User manual (English, with screenshots): [docs/user-manual.md](docs/user-manual.md)**
 - 设计方案：[docs/design.md](docs/design.md)（在线版含架构图和里程碑图：https://claude.ai/artifact/8REYroomYEFWEB4nKKAqcT）
 - PQHD v1 派生规范：[docs/pqhd-v1.md](docs/pqhd-v1.md)
 - 组件之间的关系：[docs/组件之间的关系.md](docs/组件之间的关系.md)
@@ -45,7 +46,7 @@ python3 -I scripts/check_pqhd_vectors.py
 scripts/build.sh      # 生成 extension/wasm/，之后在 chrome://extensions 加载 extension/
                       # 同时重新生成 release/：Chrome、Firefox、网页签名器安装包（按提交号命名）和 SHA256SUMS
 test/e2e.sh           # devnet + Chrome 和 Firefox（钱包、DApp、离线签名器、空闲）+ ethers 兼容性
-                      # MANUAL=1 重新生成使用手册截图（docs/img/manual）
+                      # MANUAL=1 重新生成使用手册截图（docs/img/manual、docs/img/manual-en）
 ```
 
 状态：M0–M6 已完成；M7（自研 Ledger 应用）完成可行性评估和软件侧派生，真机测量门槛尚未执行（需要 Ledger 设备）。（2026-12-07）
