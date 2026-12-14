@@ -24,12 +24,11 @@ if [ "${REBUILD_CHAIN:-0}" = 1 ] || [ ! -x "$WORK/bin/pqnode" ] || [ ! -x "$WORK
 else
   say "reuse $WORK/bin/pqnode, pqwallet (REBUILD_CHAIN=1 to rebuild)"
 fi
-say "build packages (scripts/package.sh); the tests load the packaged extension for each browser"
-SKIP_RELEASE=1 "$ROOT/scripts/package.sh" >/dev/null   # tests never touch release/
-VERSION=$(node -p "require('$ROOT/extension/manifest.json').version")
+say "build packages (scripts/build.sh into $WORK/release); the tests load the packaged extension for each browser"
+RELEASE_DIR=$WORK/release "$ROOT/scripts/build.sh" >/dev/null   # tests never touch release/
 for B in chrome firefox; do
   rm -rf "$WORK/ext-$B"; mkdir -p "$WORK/ext-$B"
-  (cd "$WORK/ext-$B" && unzip -q "$ROOT/dist/pqwallet-$B-$VERSION.zip")
+  (cd "$WORK/ext-$B" && unzip -q "$WORK"/release/pqwallet-$B-*.zip)
 done
 say "wallet.wasm $(du -h "$ROOT/extension/wasm/wallet.wasm" | cut -f1)"
 

@@ -10,17 +10,18 @@ PQ Wallet 目前以未上架的开发者模式分发，仅供内部测试。**�
 scripts/build.sh
 ```
 
-每次构建都会清空并重新生成 `release/`：
+每次构建都会重新生成 `release/` 中的安装包（目录里的其他文件不受影响）：
 
 | 文件 | 用途 |
 | --- | --- |
 | `pqwallet-chrome-<提交号>.zip` | Chrome、Edge、Brave 等 Chromium 浏览器（需 116 或更高版本） |
 | `pqwallet-firefox-<提交号>.zip` | Firefox（需 128 或更高版本） |
-| `SHA256SUMS` | 上面两个安装包的 SHA-256 校验值 |
+| `pqsigner-web-<提交号>.zip` | 离线网页签名器，在从不联网的设备上使用（见使用手册第 9 节） |
+| `SHA256SUMS` | 上面三个安装包的 SHA-256 校验值 |
 
 `<提交号>` 是构建时 Git 提交号的前 12 位。工作区有未提交的修改时，后面会加 `-dirty`，这种包不要分发。只想编译、不打包时用 `SKIP_RELEASE=1 scripts/build.sh`。
 
-需要按版本号命名的安装包（另含离线网页签名器 `pqsigner-web-<版本>.zip`）时运行 `scripts/package.sh`，结果在 `dist/`。两处的扩展安装包内容完全相同，只有文件名不同。
+版本号写在扩展的 `manifest.json` 里（安装后在扩展管理页可见）；GitHub 发布用 `v0.7.0` 这样的标签区分版本。
 
 分发时请同时提供 `SHA256SUMS`，测试人员安装前在安装包所在目录运行 `sha256sum -c SHA256SUMS` 核对。构建是可复现的：同一提交、同一 Go 版本下，任何人构建都应得到相同的校验值。
 
