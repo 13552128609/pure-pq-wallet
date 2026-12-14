@@ -86,9 +86,9 @@ func cmdInit(args []string) error {
 	}
 	pw := os.Getenv("PQ_HOST_PASSWORD")
 	if pw == "" {
-		fmt.Fprint(os.Stderr, "new helper password: ")
-		pw, _ = bufio.NewReader(os.Stdin).ReadString('\n')
-		pw = strings.TrimSpace(pw)
+		if pw, err = askNewPassword(); err != nil {
+			return err
+		}
 	}
 	if len(pw) < 8 {
 		return errors.New("password must be at least 8 characters")
@@ -105,6 +105,50 @@ func cmdInit(args []string) error {
 	}
 	fmt.Println("vault written to", vaultPath())
 	return nil
+}
+
+// askNewPassword asks for the helper password on the terminal without echo,
+// twice. When stdin is not a terminal it reads one plain line instead.
+func askNewPassword() (string, error) {
+	fmt.Fprint(os.Stderr, "new helper password (not shown): ")
+	pw, tty, err := readSecret(os.Stdin)
+	if err != nil {
+		return "", err
+	}
+	if !tty {
+		return readLine(os.Stdin)
+	}
+	fmt.Fprint(os.Stderr, "repeat the password: ")
+	again, _, err := readSecret(os.Stdin)
+	if err != nil {
+		return "", err
+	}
+	if again != pw {
+		return "", errors.New("the two passwords do not match")
+	}
+	return pw, nil
+}
+
+// readLine reads one line from f byte by byte (no buffering past the newline).
+func readLine(f *os.File) (string, error) {
+	var b []byte
+	one := make([]byte, 1)
+	for {
+		n, err := f.Read(one)
+		if n == 1 {
+			if one[0] == '\n' {
+				break
+			}
+			b = append(b, one[0])
+		}
+		if err != nil {
+			if err == io.EOF && len(b) > 0 {
+				break
+			}
+			return "", err
+		}
+	}
+	return strings.TrimSpace(string(b)), nil
 }
 
 func cmdInstall(args []string) error {
